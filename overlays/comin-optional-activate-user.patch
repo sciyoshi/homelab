@@ -1,0 +1,25 @@
+--- a/internal/executor/utils.go
++++ b/internal/executor/utils.go
+@@ -274,12 +274,16 @@
+ 		return nil
+ 	}
+ 
+-	logrus.Infof("nix: activating user environment: '%s'", activateUserExe)
+-	userCmd := exec.Command(activateUserExe)
+-	userCmd.Stdout = stdout
+-	userCmd.Stderr = stderr
+-	if err := userCmd.Run(); err != nil {
+-		return fmt.Errorf("user activation command %s fails with %s", activateUserExe, err)
++	if _, err := os.Stat(activateUserExe); err == nil {
++		logrus.Infof("nix: activating user environment: '%s'", activateUserExe)
++		userCmd := exec.Command(activateUserExe)
++		userCmd.Stdout = stdout
++		userCmd.Stderr = stderr
++		if err := userCmd.Run(); err != nil {
++			return fmt.Errorf("user activation command %s fails with %s", activateUserExe, err)
++		}
++	} else if !errors.Is(err, os.ErrNotExist) {
++		return fmt.Errorf("checking user activation command %s: %w", activateUserExe, err)
+ 	}
+ 
+ 	logrus.Infof("nix: activating system environment: '%s'", activateExe)

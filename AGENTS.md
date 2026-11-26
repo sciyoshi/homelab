@@ -238,9 +238,10 @@ wants to eyeball diffs first.
   GUI session variables are set only by the existing login agent:
   `launchd.user.envVariables` attempts `launchctl setenv` in the system session
   during background activation, which SIP blocks.
-  Comin's deprecated `activate-user` call is intentionally unpatched for now.
-  It also logs missing `/run/booted-system` on Darwin; automatic switching works
-  despite that message.
+  The Darwin configuration patches Comin to skip `activate-user` when it is
+  absent in the target build. A daemon that still requires the script needs a
+  manual switch to bootstrap the patch. The missing `/run/booted-system` log
+  also occurs during successful Darwin switches.
 - Retired OVH configs use tmpfs root plus `/persist`.
 - `k3s/traefik-config.yaml` is a Kubernetes-side artifact outside the Nix module
   graph.

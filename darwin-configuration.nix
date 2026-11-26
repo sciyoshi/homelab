@@ -98,6 +98,12 @@
   # Eligible local testing-fellow-sci commits take precedence over GitHub.
   services.comin = {
     enable = true;
+    # nix-darwin removed the deprecated activate-user script.
+    package =
+      specialArgs.inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin.overrideAttrs
+        (old: {
+          patches = (old.patches or [ ]) ++ [ ./overlays/comin-optional-activate-user.patch ];
+        });
     hostname = "fellow-sci";
     exporter.listen_address = "127.0.0.1";
     # macOS has no Linux-style users group; allow this Mac's administrators.

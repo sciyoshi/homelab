@@ -739,10 +739,10 @@ Claude automation should stay disabled to avoid concurrent activations.
 
 Darwin testing branches still run full activation, including Home Manager,
 Homebrew, and macOS settings; they do not provide NixOS's boot-menu fallback.
-The existing Comin package is unpatched: it still calls nix-darwin's deprecated
-`activate-user` compatibility stub before `activate`. The current stub only
-prints a warning. Recheck compatibility when updating nix-darwin if that stub
-is removed.
+The `fellow-sci` configuration patches Comin to skip `activate-user` when the
+target nix-darwin build omits it. Bootstrap the patch with one manual Darwin
+switch if the running Comin daemon still requires the script. Check Full Disk
+Access for the new Comin executable before resuming deployments.
 
 The already-deployed-path issue described above also needs checking when returning
 from a local test. Preserve the experiment and reset the testing ref to `main`
@@ -789,6 +789,5 @@ during system activation; from Comin's background session that targets the syste
 launchd domain, which System Integrity Protection blocks. Keeping these settings
 in the GUI login agent preserves the values and lets background activation finish.
 
-The unpatched package still prints the `activate-user` deprecation warning and
-logs a missing `/run/booted-system` on Darwin. Neither message prevented the
-verified automatic switch. Comin is running and deployments are resumed.
+Comin can log a missing `/run/booted-system` on Darwin. This message was also
+present during a successful automatic switch.
