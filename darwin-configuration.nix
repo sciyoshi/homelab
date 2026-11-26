@@ -230,6 +230,7 @@
     "ollama-app"
     "lm-studio"
     "cursor"
+    "antigravity-cli"
     "gitbutler"
     "mysqlworkbench"
     "zed@preview"
