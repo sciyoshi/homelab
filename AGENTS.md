@@ -231,8 +231,10 @@ wants to eyeball diffs first.
   activation; see README. This issue remains unpatched.
   fellow-sci uses the upstream Darwin module, an admin-group control socket, and
   `/var/log/comin.log`. Automatic switching and Comin's self-restart were verified
-  on 2026-11-17. Comin is resumed. Its executable has macOS Full Disk Access;
-  recheck that permission after a Comin package update changes its store path.
+  on 2026-11-17. Comin is resumed. launchd runs Comin under
+  `/usr/local/libexec/comin-launcher`, which holds macOS Full Disk Access so
+  the grant survives Comin store path changes. Activation replaces the launcher
+  only when `overlays/comin-launcher.c` changes; regrant access after that.
   Its daemon PATH overrides upstream's disabled `nix.package` reference to use
   Determinate's `/nix/var/nix/profiles/default/bin` plus macOS utility directories.
   GUI session variables are set only by the existing login agent:

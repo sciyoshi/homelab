@@ -742,7 +742,7 @@ Homebrew, and macOS settings; they do not provide NixOS's boot-menu fallback.
 The `fellow-sci` configuration patches Comin to skip `activate-user` when the
 target nix-darwin build omits it. Bootstrap the patch with one manual Darwin
 switch if the running Comin daemon still requires the script. Check Full Disk
-Access for the new Comin executable before resuming deployments.
+Access for `/usr/local/libexec/comin-launcher` before resuming deployments.
 
 The already-deployed-path issue described above also needs checking when returning
 from a local test. Preserve the experiment and reset the testing ref to `main`
@@ -768,20 +768,22 @@ privacy permissions. macOS's TCC log recorded a
 `kTCCServiceSystemPolicyAllFiles` (Full Disk Access) denial for Comin's executable.
 Granting access to that executable resolved the denial.
 
+Full Disk Access for an ad-hoc signed binary follows its code hash, so granting
+it to Comin's store path broke on every Comin update. launchd now starts Comin
+under `/usr/local/libexec/comin-launcher`, built from
+`overlays/comin-launcher.c`. The launcher spawns Comin as a child, so macOS
+attributes Comin's file access to the launcher. Activation installs the launcher
+and replaces it only when its source changes, not when the compiler or Comin
+changes.
+
 To grant the daemon permission, open System Settings > Privacy & Security >
-Full Disk Access, click `+`, and use Command-Shift-G to select the executable
-printed by:
-
-```sh
-readlink /run/current-system/sw/bin/comin
-```
-
-Enable access for that executable. This grants Comin access to protected files;
-granting access to the terminal alone does not cover this system daemon. A Comin
-package update can change its store path, so recheck this permission afterward.
-Restart Comin after granting permission. Apply daemon configuration changes with
-a manual Darwin switch. Clear any old suspension as described above, then check
-`comin status` and the log to verify activation.
+Full Disk Access, click `+`, use Command-Shift-G to select
+`/usr/local/libexec/comin-launcher`, and enable it. Granting access to the
+terminal alone does not cover this system daemon. Regrant access only after
+editing the launcher source; activation prints a reminder when it installs a new
+launcher. Restart Comin after granting permission. Apply daemon configuration
+changes with a manual Darwin switch. Clear any old suspension as described
+above, then check `comin status` and the log to verify activation.
 
 GUI environment variables are set only by the existing `session-environment`
 login agent. Using `launchd.user.envVariables` also runs `launchctl setenv`

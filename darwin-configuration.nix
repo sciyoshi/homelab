@@ -136,6 +136,38 @@
       "/sbin"
     ];
   };
+  # Full Disk Access for ad-hoc signed binaries follows their code hash, so each
+  # Comin store path change dropped the grant. Run Comin under a launcher at a
+  # fixed path that is replaced only when its source changes; macOS attributes
+  # Comin's file access to it. Grant Full Disk Access to the launcher once.
+  launchd.daemons.comin.serviceConfig.ProgramArguments =
+    let
+      launcher = "/usr/local/libexec/comin-launcher";
+    in
+    lib.mkForce [
+      "/bin/sh"
+      "-c"
+      "/bin/wait4path /nix/store && exec ${launcher} ${config.launchd.daemons.comin.command}"
+    ];
+  system.activationScripts.preActivation.text =
+    let
+      launcher = "/usr/local/libexec/comin-launcher";
+      source = ./overlays/comin-launcher.c;
+      sourceHash = builtins.hashFile "sha256" source;
+      build = pkgs.runCommandCC "comin-launcher" { } ''
+        mkdir -p $out/bin
+        $CC -O2 -Wall -Werror -o $out/bin/comin-launcher ${source}
+      '';
+    in
+    ''
+      if [ ! -x ${launcher} ] || [ "$(cat ${launcher}.source 2>/dev/null)" != ${sourceHash} ]; then
+        echo "installing ${launcher}; grant it Full Disk Access" >&2
+        mkdir -p /usr/local/libexec
+        install -o root -g wheel -m 0755 ${build}/bin/comin-launcher ${launcher}.tmp
+        mv -f ${launcher}.tmp ${launcher}
+        echo ${sourceHash} > ${launcher}.source
+      fi
+    '';
 
   # Debug output for specialArgs
   # _debug = builtins.trace "specialArgs: ${builtins.toJSON specialArgs}" null;
