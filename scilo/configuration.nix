@@ -256,6 +256,8 @@
     dnsProvider = "cloudflare";
     environmentFile = "${config.sops.secrets.acme_credentials.path}";
   };
+  # The tailnet resolver returns NXDOMAIN for this public DNS challenge.
+  security.acme.certs."vaultwarden.sciyoshi.com".dnsResolver = "1.1.1.1:53";
 
   services.transmission = {
     enable = true;
