@@ -181,6 +181,8 @@ in
       "/etc/machine-id"
       "/etc/ssh/ssh_host_ed25519_key"
       "/etc/ssh/ssh_host_ed25519_key.pub"
+      "/etc/ssh/ssh_host_mldsa44_ed25519_key"
+      "/etc/ssh/ssh_host_mldsa44_ed25519_key.pub"
       "/etc/ssh/ssh_host_rsa_key"
       "/etc/ssh/ssh_host_rsa_key.pub"
     ];
@@ -218,6 +220,17 @@ in
   # Eligible local testing commits take precedence over GitHub testing commits.
   services.comin = {
     enable = true;
+    # Go's proxy redirects large modules to storage that returns 403 over
+    # OVH IPv6. The pipe allows a direct fetch on 403, preserving vendorHash.
+    package = inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin.overrideAttrs (old: {
+      passthru = old.passthru // {
+        overrideModAttrs = _: prev: {
+          preBuild = prev.preBuild + ''
+            export GOPROXY='https://proxy.golang.org|direct'
+          '';
+        };
+      };
+    });
     machineId = "899a8a78015347778dea717fad5ad49f";
     exporter.listen_address = "127.0.0.1";
     remotes = [
@@ -252,12 +265,15 @@ in
     };
   };
 
-  # Authenticate Tailscale once after installation; its identity is persisted.
-  # This base server does not need the retired cluster's SOPS credentials.
-  services.openssh.settings = {
-    PasswordAuthentication = false;
-    KbdInteractiveAuthentication = false;
-    PermitRootLogin = "prohibit-password";
+  services.openssh = {
+    # tailscale0 is trusted above. Keep port 22 closed on the WAN.
+    openFirewall = false;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      AllowAgentForwarding = true;
+    };
   };
   users.users.root.initialHashedPassword = lib.mkForce null;
   users.users.root.hashedPassword = "!";

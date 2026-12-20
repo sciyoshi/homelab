@@ -31,7 +31,7 @@ nix flake update <input-name>
 
 Input names come from `flake.nix` — current set: `nixpkgs`, `sops-nix`,
 `impermanence`, `flake-utils`, `nixos-hardware`, `determinate`, `home-manager`,
-`deploy-rs`, `darwin`, `flox`, `nix-ai-tools`.
+`darwin`, `flox`, `nix-ai-tools`.
 
 ### 2. See what actually changed
 
@@ -70,8 +70,8 @@ If the user named a specific host that's affected, build that too:
 nix build .#nixosConfigurations.<host>.config.system.build.toplevel
 ```
 
-Do **not** `darwin-rebuild switch` or `deploy` as part of an update — that's
-the `deploy` skill and requires user sign-off.
+Activation and pushes to Comin deployment branches require explicit user
+approval. See the `deploy` skill.
 
 ### 5. Report back before committing
 

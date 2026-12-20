@@ -22,7 +22,7 @@ The goal is centralized editing and automation with local escape hatches:
 | `scipi4` | `aarch64-linux` | Old Raspberry Pi config; likely unused/dead after Home Assistant moved off it |
 
 `alpha`, `beta`, and `gamma` no longer exist. Their NixOS configurations remain
-as historical references, but they are not deploy-rs targets.
+as historical references.
 
 There is also a standalone Home Manager output:
 
@@ -39,7 +39,6 @@ nix/
   darwin.nix               # darwinConfigurations
   nixos.nix                # nixosConfigurations
   home-manager.nix         # standalone WSL2/Ubuntu Home Manager output
-  deploy.nix               # deploy-rs nodes
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
 hosts/                     # thin NixOS host entrypoints
@@ -433,47 +432,17 @@ Switch the WSL2/Ubuntu Home Manager profile:
 home-manager switch --flake ~/.homelab#sciyoshi
 ```
 
-## Deployment
+## Deployment and automation
 
-The repo currently uses deploy-rs:
-
-```sh
-deploy .#<host>
-deploy .
-```
-
-`nix/deploy.nix` sets:
-
-```nix
-autoRollback = false;
-magicRollback = true;
-```
-
-So deploy-rs should roll back if its post-activation SSH check fails, while not
-fighting activation rollbacks.
-
-Deploy-rs has been somewhat troublesome in practice. Alternatives under
-consideration:
-
-- `nixos-rebuild --target-host`: simplest fallback for one host at a time
-- Colmena: likely best fit for daily fleet deploys
-- Cachix Deploy: possible pull-based model, but more moving parts
-
-Do not assume deploy-rs is the final architecture. The intended direction is a
-host inventory that can generate deploy-rs or Colmena config.
-
-## Automation
-
-Current/desired operating model:
-
-- Comin is configured on `koi` and `fellow-sci` to deploy committed changes;
-  the previous Claude automation on `fellow-sci` has been removed
+- Comin deploys committed changes on [koi](#comin-on-koi) and
+  [fellow-sci](#comin-on-fellow-sci). Check `comin status` on the target and
+  suspend Comin before a manual switch.
+- Other hosts use local rebuilds from their checkouts.
 - flake input updates are separate from Comin deployment
 - most edits happen on `fellow-sci` or `sci`
 - `scilo` is mostly accessed over SSH for persistent services or one-off server
   work
-- daily automated deployment to remote NixOS hosts is desired, but the deploy
-  mechanism is still open
+- extend Comin to more remote NixOS hosts over time
 - `sci` should remain easy to update locally because it is an interactive desktop
   and ML machine
 
@@ -565,10 +534,12 @@ persistent ED25519 host key is missing. Choose GRUB's `no-rollback`
 specialisation (or append `impermanence.disable=1` to the kernel command line)
 for recovery. New service state must be added to `environment.persistence`.
 
-SSH accepts the existing homelab key for `root` and `sciyoshi`; password login
-is disabled. `sciyoshi` has passwordless sudo. Tailscale is enabled with manual
-enrollment; run `sudo tailscale up` once and follow its login URL. Its identity
-survives reboots. The base installation does not enable k3s or require SOPS
+Use `ssh sciyoshi@koi` over Tailscale (currently `100.102.219.23`). The
+firewall accepts SSH on `tailscale0` and keeps TCP 22 closed on the public IPv4
+and IPv6 addresses. OpenSSH still handles authentication. Root SSH and password
+logins are disabled. Agent forwarding and passwordless sudo remain available.
+
+The base installation does not enable k3s or require SOPS
 secrets. Before adding encrypted secrets, add koi's host-derived age recipient
 to `.sops.yaml` and run `sops updatekeys secrets.yaml` locally.
 
@@ -579,9 +550,16 @@ keys and machine ID in a private directory with this layout:
 
 ```text
 <extra-files>/persist/etc/ssh/ssh_host_ed25519_key{,.pub}
+<extra-files>/persist/etc/ssh/ssh_host_mldsa44_ed25519_key{,.pub}
 <extra-files>/persist/etc/ssh/ssh_host_rsa_key{,.pub}
 <extra-files>/persist/etc/machine-id
 ```
+
+For a fresh install without a saved Tailscale identity, prepare a temporary
+installer configuration with `services.openssh.openFirewall = true` and
+`systemd.services.comin.enable = false`. Keep the key-only `sciyoshi` login. This
+lets you enroll the machine before Comin can close public SSH. Keep these
+temporary changes off the deployment branches.
 
 Validate and build, then install with
 [nixos-anywhere](https://github.com/nix-community/nixos-anywhere/blob/main/docs/quickstart.md):
@@ -599,10 +577,16 @@ Keep the homelab key available through `ssh-agent`. Nixos-anywhere generates
 its own temporary installation key; passing an encrypted private key with
 `-i` instead requires its passphrase separately.
 
-After installation, verify SSH access, `systemctl --failed`, and mounts for
-`/`, `/home`, `/nix`, and `/persist`. Reboot with disposable marker files in
-root and persistent storage to check that root resets and persistent state
-survives. Future updates use `deploy .#koi`, after reviewing the configuration.
+If bootstrapping over public SSH, log in as `sciyoshi` and run
+`sudo tailscale up`. Follow the login URL. Tailscale state persists under
+`/persist`. From another tailnet machine, verify a new SSH session and
+`sudo -n id -u` before switching to the normal configuration. Keep that
+session open and verify a second connection after the switch.
+
+Check `systemctl --failed` and mounts for `/`, `/home`, `/nix`, and `/persist`.
+Reboot with disposable marker files in root and persistent storage to check
+that root resets and persistent state survives. Verify the host key fingerprints
+and Tailscale access again after reboot.
 
 Installed and reboot-tested on 2026-11-17: the root marker disappeared while
 markers in `/persist`, `/home`, `/nix`, and `/root` survived; machine ID and SSH
@@ -681,8 +665,8 @@ configuration active. Restarting Comin makes it compare against the active
 deployment and reapply upstream. Check `comin status` and `/run/current-system`
 after returning from a test. This behavior has not been patched locally.
 `comin fetch` requests an immediate fetch; `comin suspend` / `comin resume` pause
-and resume builds and deployments. Before manual rebuilds or deploy-rs updates,
-suspend Comin so the two deployers do not race. The local checkout is trusted
+and resume builds and deployments. Suspend Comin before manual
+rebuilds to avoid concurrent activations. The local checkout is trusted
 configuration that Comin activates as root; sciyoshi already has passwordless
 sudo on this machine.
 

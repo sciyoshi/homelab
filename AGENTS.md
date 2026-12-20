@@ -22,7 +22,7 @@ centralized automation and daily deployment.
   services or server-side work.
 - `koi` is the OVH VPS replacing alpha, with Btrfs root rollback and Tailscale.
 - `alpha`, `beta`, and `gamma` no longer exist; their configs are historical
-  references and are excluded from deploy-rs.
+  references.
 - `misaki` is a Raspberry Pi in Montreal used as a borg backup target.
 - `scipi4` likely died and is probably unused now; Home Assistant moved off it.
 - `homeConfigurations.sciyoshi` is intentional: it is the standalone Home
@@ -41,7 +41,6 @@ nix/
   darwin.nix               # darwinConfigurations = { fellow-sci = ...; }
   nixos.nix                # nixosConfigurations
   home-manager.nix         # standalone HM for Ubuntu/WSL2 VMs
-  deploy.nix               # deploy-rs nodes, hostnames + ssh users
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
 hosts/                     # NixOS host entrypoints, including koi and retired OVH configs
@@ -181,16 +180,8 @@ Standalone Home Manager for Ubuntu/WSL2:
 home-manager switch --flake ~/.homelab#sciyoshi
 ```
 
-Remote deploy with deploy-rs:
-
-```sh
-deploy .#<host>
-deploy .
-```
-
-`autoRollback = false; magicRollback = true` in `nix/deploy.nix`. Deploy-rs has
-been troublesome, so do not assume it is final. Colmena and
-`nixos-rebuild --target-host` are plausible alternatives.
+Check automated deployments with `comin status` on `koi` or `fellow-sci`.
+Other hosts still use manual rebuilds. See README for the Comin workflow.
 
 ## Before Finishing A Change
 
@@ -217,6 +208,8 @@ wants to eyeball diffs first.
   The initrd restores `root` from read-only `blank`; service state must be in
   `environment.persistence`. The `no-rollback` specialisation is for recovery.
   Its first boot requires the SSH host keys staged under `/persist/etc/ssh`.
+  Connect over Tailscale with `ssh sciyoshi@koi` and use passwordless sudo.
+  For a fresh install, see README for Tailscale enrollment before closing WAN SSH.
 - Comin runs on koi and fellow-sci, using default `main` and
   `testing-<hostname>` branches on GitHub (300s) and the host's `~/.setup` (5s).
   Eligible local testing commits take precedence over GitHub testing commits and

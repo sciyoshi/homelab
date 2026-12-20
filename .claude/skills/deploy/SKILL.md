@@ -1,15 +1,9 @@
 ---
 name: deploy
-description: Deploy this flake to a host — `darwin-rebuild switch` for the laptop, or `deploy-rs` for NixOS servers. Use when the user says "deploy", "switch", "activate", "push to <host>", or similar.
+description: Deploy reviewed homelab changes through Comin on koi and fellow-sci or local rebuilds on other hosts.
 ---
 
 # Deploy
-
-This repo drives:
-
-- **One Darwin host** (`fellow-sci`, the laptop) — activated with `darwin-rebuild switch`.
-- **Six NixOS hosts** (`alpha`, `beta`, `gamma`, `scilo`, `scipi4`, `misaki`) — activated with `deploy-rs`.
-- The **`sci` desktop** — full NixOS install, usually activated locally with `nixos-rebuild switch` while sitting at the machine. Not in the deploy-rs node list.
 
 Deploys are side-effectful and touch remote systems. **Always confirm with
 the user before activating.** Build first, surface the diff, then deploy.
@@ -26,6 +20,18 @@ the user before activating.** Build first, surface the diff, then deploy.
    nix flake check --no-build
    ```
 3. Confirm which host(s). If ambiguous, ask.
+
+## Comin on koi and fellow-sci
+
+Build the target first using the commands below. See README for the testing
+branch workflow and rollback instructions. Pushing to `main` can activate both
+machines. Committing to a host's local `testing-<hostname>` branch can also
+trigger activation. Get explicit approval before either action.
+
+Check `comin status` on the target. Use `ssh sciyoshi@koi` over Tailscale and
+`sudo` for administrative commands. Verify the deployed commit and active
+system path. Suspend Comin before an approved manual switch and restore its
+previous state afterward.
 
 ## Darwin: `fellow-sci`
 
@@ -49,77 +55,21 @@ If something goes wrong, roll back:
 sudo darwin-rebuild switch --rollback
 ```
 
-## NixOS via deploy-rs
+## NixOS
 
-`nix/deploy.nix` defines the nodes. Current hostnames/IPs:
-
-| Node     | Address                      | Arch         |
-| -------- | ---------------------------- | ------------ |
-| alpha    | `alpha.sciyoshi.com`         | x86_64-linux |
-| beta     | `beta.sciyoshi.com`          | x86_64-linux |
-| gamma    | `gamma.sciyoshi.com`         | x86_64-linux |
-| scilo    | `100.114.10.116` (tailscale) | x86_64-linux |
-| scipi4   | `100.69.198.147` (tailscale) | aarch64-linux |
-| misaki   | `100.119.209.24` (tailscale) | aarch64-linux |
-
-SSH user is `root` for all of them. The tailscale-addressed hosts need the
-tailnet to be up.
-
-### Deploy one host
-
-```sh
-deploy .#<host>
-```
-
-e.g. `deploy .#scilo`. Prefer this over deploying all of them — smaller blast
-radius.
-
-### Dry-build first
-
-For hosts where a failed activation is expensive (anything running services
-people use — scilo, scipi4, misaki), build the toplevel on the local machine
-first to catch errors:
+Build on a compatible workstation or configured Linux builder. Use binfmt or
+an ARM builder for `aarch64-linux`. Keep full flake checks off the 4 GiB VPS.
 
 ```sh
 nix build .#nixosConfigurations.<host>.config.system.build.toplevel
 ```
 
-For aarch64 hosts from an x86_64 builder, this needs binfmt or a remote
-builder. From `fellow-sci` (aarch64-darwin) you'd want a remote linux builder
-or let deploy-rs build on the target itself (default behavior).
-
-### Deploy-rs safety behavior
-
-From `nix/deploy.nix`:
-
-- `magicRollback = true` — after activation, deploy-rs waits for an SSH
-  confirmation. If the host becomes unreachable (e.g. you broke networking),
-  it rolls back automatically.
-- `autoRollback = false` — a successful activation that *stays reachable* won't
-  be rolled back even if something else is broken. Watch services after
-  deploy.
-
-### Deploy all hosts
+For manual activation, run the rebuild from the target's checkout, for example
+on the desktop:
 
 ```sh
-deploy .
-```
-
-Only when the change is broad (e.g. shared module in `nixos/`). Warn the user
-before doing this.
-
-## sci (desktop) — local activation
-
-This one isn't in deploy-rs. When working on `sci/configuration.nix`, the
-expected flow is activating locally on the desktop:
-
-```sh
-# On the sci machine:
 sudo nixos-rebuild switch --flake .#sci
 ```
-
-If the user asks to "deploy sci" from the laptop, confirm — they might mean
-build-test it here, not push it remotely. There's no deploy-rs wiring for it.
 
 ## After a deploy
 
@@ -131,9 +81,9 @@ build-test it here, not push it remotely. There's no deploy-rs wiring for it.
 
 ## What NOT to do
 
-- Don't `deploy` without the user's explicit go-ahead.
+- Don't activate without the user's explicit go-ahead.
 - Don't deploy with uncommitted changes unless the user said "yes I know, just
   push it".
-- Don't `--skip-checks` or `deploy -s` to bypass a failing flake check.
+- Don't bypass a failing flake check.
 - Don't force-push or rewrite history on `main` to clean up a botched deploy —
   commit a fix forward.

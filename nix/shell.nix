@@ -6,7 +6,6 @@ pkgs.mkShell {
     home-manager
     git
     nixfmt
-    deploy-rs
     sops
     gnupg
     age

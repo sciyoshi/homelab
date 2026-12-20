@@ -20,10 +20,6 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     darwin = {
       url = "github:lnl7/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -38,29 +34,23 @@
 
   outputs =
     {
-      self,
       nixpkgs,
       sops-nix,
       impermanence,
       flake-utils,
       home-manager,
-      deploy-rs,
       darwin,
       nixos-hardware,
       flox,
       nix-ai-tools,
       ...
     }@inputs:
-    rec {
+    {
       darwinConfigurations = import ./nix/darwin.nix inputs;
 
       nixosConfigurations = import ./nix/nixos.nix inputs;
 
       homeConfigurations = import ./nix/home-manager.nix inputs;
-
-      deploy = import ./nix/deploy.nix inputs;
-
-      checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
     }
     // flake-utils.lib.eachSystem [ "aarch64-darwin" "aarch64-linux" "x86_64-darwin" "x86_64-linux" ] (
       system:
