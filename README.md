@@ -667,9 +667,10 @@ file restarts Tranquil.
 
 The first account becomes administrator. For an existing account, follow
 the [migration guide](https://atproto.com/guides/account-migration) to retain
-the DID. For a new account, decide whether to configure a separate offline PLC
-recovery key before signing up. Only its public `did:key` goes in
-`PLC_ROTATION_KEY`.
+the DID. For each new `did:plc` account, Tranquil puts Koi's configured
+public recovery key first in `rotationKeys`, followed by the account signing
+key. Keep the recovery private key offline. Changing the setting does not
+update existing accounts.
 
 1. On Koi, retrieve the current bootstrap invite privately. It changes on
    startup while there are no accounts.
@@ -680,7 +681,13 @@ recovery key before signing up. Only its public `did:key` goes in
 
 2. [Register](https://pds.sciyoshi.com/app/register) with the invite, a
    temporary handle such as `samuel.pds.sciyoshi.com`, and `did:plc`.
-   Tranquil creates the DID during signup.
+   Tranquil creates the DID during signup. Check that the first rotation key
+   matches `secrets.plc_rotation_key` in `hosts/koi/default.nix`. Replace the
+   example DID below with the account DID.
+
+   ```sh
+   curl -fsS 'https://plc.directory/did:plc:YOUR_DID_SUFFIX/data' | jq '.rotationKeys'
+   ```
 3. Email delivery is disabled. Verification is still required. During
    testing, read only your own latest signup message on Koi, substituting
    the address used at signup. Keep the code private.

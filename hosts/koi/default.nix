@@ -34,7 +34,11 @@ in
   };
   sops.gnupg.sshKeyPaths = [ ];
 
-  services.tranquil-pds.settings.server.hostname = "pds.sciyoshi.com";
+  services.tranquil-pds.settings = {
+    server.hostname = "pds.sciyoshi.com";
+    # Public recovery key for new did:plc accounts. Keep the private key offline.
+    secrets.plc_rotation_key = "did:key:zDnaeSwDb4HpLKveBwuHc3Kcbb2Gddy9aH4iGjYnw38hqjFY1";
+  };
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];
