@@ -165,6 +165,10 @@
     '';
 
   home-manager.users.sciyoshi.home.packages = [ pkgs.herdr-app ];
+  # Hunk falls back to ~/.hunk for its broker runtime files when
+  # XDG_RUNTIME_DIR is unset, which is always the case on macOS.
+  home-manager.users.sciyoshi.home.sessionVariables.HUNK_RUNTIME_DIR =
+    "/Users/sciyoshi/.local/state/hunk/runtime";
   programs.zsh.enable = true;
 
   # GUI apps do not source Home Manager's shell session variables. Set them in
@@ -174,7 +178,19 @@
       lib.mapAttrsToList
         (name: value: "/bin/launchctl setenv ${lib.escapeShellArg name} ${lib.escapeShellArg value}")
         {
-          inherit (config.home-manager.users.sciyoshi.home.sessionVariables) CLAUDE_CONFIG_DIR;
+          # GUI apps, editors, and their language servers or agents only see
+          # these; zsh-only variables let them recreate ~/.cargo, ~/.npm, etc.
+          inherit (config.home-manager.users.sciyoshi.home.sessionVariables)
+            CLAUDE_CONFIG_DIR
+            CARGO_HOME
+            RUSTUP_HOME
+            NPM_CONFIG_CACHE
+            NPM_CONFIG_USERCONFIG
+            DOCKER_CONFIG
+            GRADLE_USER_HOME
+            MCP_REMOTE_CONFIG_DIR
+            COPILOT_HOME
+            ;
           XDG_CONFIG_HOME = "/Users/sciyoshi/.config";
           XDG_DATA_HOME = "/Users/sciyoshi/.local/share";
           XDG_CACHE_HOME = "/Users/sciyoshi/.cache";
@@ -219,6 +235,11 @@
       "com.apple.HIToolbox" = {
         AppleFnUsageType = 0;
       };
+      # Finder still writes .DS_Store locally; keep it off shares and USB drives.
+      "com.apple.desktopservices" = {
+        DSDontWriteNetworkStores = true;
+        DSDontWriteUSBStores = true;
+      };
     };
   };
 
@@ -242,7 +263,6 @@
     "vlc"
     "signal"
     "linear"
-    "docker-desktop"
     "transmission-remote-gui"
     "adobe-acrobat-reader"
     "1password"

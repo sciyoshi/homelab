@@ -31,12 +31,9 @@
     sessionVariables = {
       PODMAN_COMPOSE_WARNING_LOGS = "false";
 
-      CARGO_HOME = "${config.xdg.dataHome}/cargo";
-      RUSTUP_HOME = "${config.xdg.dataHome}/rustup";
       NODE_REPL_HISTORY = "${config.xdg.stateHome}/node_repl_history";
       MYSQL_HISTFILE = "${config.xdg.stateHome}/mysql_history";
       FLY_CONFIG_DIR = "${config.xdg.stateHome}/fly";
-      # PSQL_HISTORY = "${config.xdg.dataHome}/psql_history";
 
       # AWS_SHARED_CREDENTIALS_FILE = "${config.xdg.configHome}/aws/credentials";
       # AWS_CONFIG_FILE = "${config.xdg.configHome}/aws/config";
