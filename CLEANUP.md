@@ -34,7 +34,7 @@ hosts/
   sci/                         # default.nix, hardware.nix, devices.nix, edid.bin
   fellow-sci/                  # default.nix
   scilo/                       # default.nix, hardware.nix, storage.nix
-  koi/                         # default.nix, hardware.nix, disko.nix, networking.nix
+  koi/                         # default.nix, hardware.nix, disko.nix, networking.nix, rollback.nix
   misaki.nix                   # Keep the current entrypoint for now
 
 nixos/
@@ -191,8 +191,10 @@ The host supplies the wallpaper directory and model storage root.
 
 ### koi
 
-- Separate disko, BIOS/UEFI boot support and OVH networking from the server
-  profile. Preserve Tailscale-only SSH, locked passwords, passwordless sudo,
+- `hosts/koi/` separates the disk layout, BIOS/UEFI boot support and OVH
+  networking into `disko.nix`, `hardware.nix` and `networking.nix`. Keep
+  rollback and host persistence in `rollback.nix` until phase 7.
+- Preserve Tailscale-only SSH, locked passwords, passwordless sudo,
   IPv6 routing and the dedicated `secrets/koi.yaml` SOPS file.
 - Keep the PDS hostname in the host and HTTPS configuration in
   `nixos/services/pds-https.nix`.
@@ -218,8 +220,8 @@ the owner before changing recipients and re-encrypting `secrets.yaml`.
 
 ## Migration order
 
-Phases 1–4 and 5a are implemented. The Phase 4 switch on `fellow-sci`
-succeeded. Phase 5b is next.
+Phases 1–4, 5a and 5b are implemented. The Phase 4 switch on `fellow-sci`
+succeeded. Phase 5c is next.
 
 Each step should be independently reviewable and safe to deploy. Keep flake
 updates, package removals, service moves between machines and policy changes

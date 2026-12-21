@@ -44,7 +44,7 @@ hosts/
   fellow-sci/default.nix   # Mac: profile, optional modules and machine facts
   sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
-  koi/default.nix          # VPS, including disko and networking
+  koi/                     # default.nix, hardware.nix, disko.nix, networking.nix, rollback.nix
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
   profiles/                # base, desktop and server profiles
@@ -234,7 +234,10 @@ wants to eyeball diffs first.
   needs binfmt or a remote builder.
 - `scilo` has `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` so it can
   cross-build for Raspberry Pi hosts.
-- `koi` uses disko-managed Btrfs `root`, `home`, `nix`, and `persist` subvolumes.
+- `hosts/koi/disko.nix` defines the main disk and Btrfs `root`, `home`, `nix`,
+  and `persist` subvolumes. `hardware.nix` uses that disk for GRUB.
+  `networking.nix` owns OVH routing and the Tailscale firewall rules.
+  Keep the initrd guard and recovery specialisation together in `rollback.nix`.
   The initrd restores `root` from read-only `blank`; service state must be in
   `environment.persistence`. The `no-rollback` specialisation is for recovery.
   Its first boot requires the SSH host keys staged under `/persist/etc/ssh`.

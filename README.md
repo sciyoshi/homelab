@@ -41,7 +41,7 @@ hosts/
   fellow-sci/default.nix   # Mac: profile, optional modules and machine facts
   sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
-  koi/default.nix          # VPS, including disko and networking
+  koi/                     # default.nix, hardware.nix, disko.nix, networking.nix, rollback.nix
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
   profiles/                # base, desktop and server profiles
@@ -594,9 +594,19 @@ echo "run	private/var/run" | sudo tee -a /etc/synthetic.conf
 ## koi: OVH VPS
 
 `koi` is the OVH VPS at `149.56.135.22` (IPv6 `2607:5300:205:200::b755`).
-`hosts/koi/default.nix` defines its hardware, provider network, disko layout, and base
-services. IPv4 uses DHCP on `ens3`; IPv6 has a static address and an on-link
-gateway. The VPS boots with BIOS GRUB; an ESP also supports removable UEFI boot.
+[`hosts/koi/default.nix`](hosts/koi/default.nix) selects the server profile
+and services and sets access policy. The other files in that directory cover
+the VPS infrastructure.
+
+- [`hardware.nix`](hosts/koi/hardware.nix) configures the QEMU guest, serial
+  console and BIOS GRUB with removable UEFI support. GRUB uses the main disk
+  defined in [`disko.nix`](hosts/koi/disko.nix).
+- [`networking.nix`](hosts/koi/networking.nix) configures `ens3` with IPv4
+  DHCP and a static IPv6 address with an on-link gateway. It also configures
+  DNS, Tailscale and the host firewall.
+- [`disko.nix`](hosts/koi/disko.nix) defines the partitions, filesystems and
+  initial snapshot. [`rollback.nix`](hosts/koi/rollback.nix) handles root
+  restoration, recovery boot and host persistence.
 
 The 40 GiB `/dev/sda` contains a BIOS boot partition, a 1 GiB ESP, and Btrfs
 labelled `koi-btrfs`. The Btrfs subvolumes are `root`, `home`, `nix`, and
