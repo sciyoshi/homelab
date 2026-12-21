@@ -171,7 +171,7 @@ in
       "/var/lib/nixos"
       {
         directory = "/var/lib/comin";
-        mode = "0700";
+        mode = "0755";
       }
       "/var/lib/systemd"
       "/var/lib/tailscale"
@@ -207,7 +207,13 @@ in
     dhcpV4Config.UseMTU = true;
     linkConfig.RequiredForOnline = "routable";
   };
-  services.resolved.enable = true;
+  services.resolved = {
+    enable = true;
+    settings.Resolve = {
+      LLMNR = "no";
+      MulticastDNS = "no";
+    };
+  };
   networking.firewall = {
     allowPing = true;
     checkReversePath = "loose";
@@ -233,6 +239,7 @@ in
     });
     machineId = "899a8a78015347778dea717fad5ad49f";
     exporter.listen_address = "127.0.0.1";
+    grpc.unix_socket_group = "wheel";
     remotes = [
       {
         name = "local";
@@ -255,7 +262,8 @@ in
     ];
     serviceConfig = {
       StateDirectory = "comin";
-      StateDirectoryMode = "0700";
+      # Comin sets this mode itself at startup.
+      StateDirectoryMode = "0755";
       # Leave room for SSH and other services on this 4 GiB VPS.
       # These limits cover Comin and its evaluator, not nix-daemon builders.
       MemoryMax = "2G";
