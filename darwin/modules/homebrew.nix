@@ -23,7 +23,7 @@
     "obsidian"
     "ollama-app"
     "lm-studio"
-    "cursor"
+    "grok-build-app"
     "antigravity-cli"
     "gitbutler"
     "mysqlworkbench"
