@@ -756,9 +756,9 @@ Claude automation should stay disabled to avoid concurrent activations.
 
 Darwin testing branches still run full activation, including Home Manager,
 Homebrew, and macOS settings; they do not provide NixOS's boot-menu fallback.
-The `fellow-sci` configuration patches Comin to skip `activate-user` when the
-target nix-darwin build omits it. Bootstrap the patch with one manual Darwin
-switch if the running Comin daemon still requires the script. Check Full Disk
+Comin 0.14.0 skips `activate-user` when the target nix-darwin build omits it.
+If the running daemon still requires the script, install the newer daemon
+with one manual Darwin switch. Check Full Disk
 Access for `/usr/local/libexec/comin-launcher` before resuming deployments.
 
 The already-deployed-path issue described above also needs checking when returning
