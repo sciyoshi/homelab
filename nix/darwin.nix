@@ -5,7 +5,7 @@ inputs@{ darwin, home-manager, ... }:
     modules = [
       inputs.determinate.darwinModules.default
       inputs.comin.darwinModules.comin
-      ../darwin-configuration.nix
+      ../hosts/fellow-sci
       home-manager.darwinModules.home-manager
     ];
     specialArgs = { inherit inputs; };

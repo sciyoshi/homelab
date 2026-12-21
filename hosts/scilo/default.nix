@@ -6,23 +6,23 @@
 }:
 {
   imports = [
-    ./hardware-configuration.nix
-    ../nixos/common.nix
-    ../nixos/openssh.nix
-    ../nixos/tailscale.nix
-    ../nixos/databases.nix
-    ../nixos/immich.nix
-    ../nixos/secrets.nix
-    ../nixos/frigate.nix
-    ../nixos/homeassistant.nix
-    ../nixos/rumqttd.nix
+    ./hardware.nix
+    ../../nixos/common.nix
+    ../../nixos/openssh.nix
+    ../../nixos/tailscale.nix
+    ../../nixos/databases.nix
+    ../../nixos/immich.nix
+    ../../nixos/secrets.nix
+    ../../nixos/frigate.nix
+    ../../nixos/homeassistant.nix
+    ../../nixos/rumqttd.nix
   ];
 
   nixpkgs.config.allowUnfree = true;
   nixpkgs.overlays = [
-    (import ../overlays/filebot)
-    (import ../overlays/pgvecto-rs.nix)
-    (import ../overlays/rumqttd.nix)
+    (import ../../overlays/filebot)
+    (import ../../overlays/pgvecto-rs.nix)
+    (import ../../overlays/rumqttd.nix)
   ];
 
   console = {

@@ -18,11 +18,7 @@ The goal is centralized editing and automation with local escape hatches:
 | `sci` | `x86_64-linux` | Home Linux desktop, niri/hyprland, Nvidia GPU, local ML workloads |
 | `scilo` | `x86_64-linux` | Home Linux server, persistent services, backups, home automation, media |
 | `misaki` | `aarch64-linux` | Raspberry Pi in Montreal, borg backup target |
-| `koi` | `x86_64-linux` | OVH VPS replacing alpha, Btrfs root rollback, Tailscale |
-| `scipi4` | `aarch64-linux` | Old Raspberry Pi config; likely unused/dead after Home Assistant moved off it |
-
-`alpha`, `beta`, and `gamma` no longer exist. Their NixOS configurations remain
-as historical references.
+| `koi` | `x86_64-linux` | OVH VPS, Btrfs root rollback, Tailscale |
 
 There is also a standalone Home Manager output:
 
@@ -34,17 +30,20 @@ There is also a standalone Home Manager output:
 
 ```text
 flake.nix                  # inputs and output dispatcher
-darwin-configuration.nix   # fellow-sci nix-darwin config
+CLEANUP.md                 # modularization plan and migration checks
 nix/
   darwin.nix               # darwinConfigurations
   nixos.nix                # nixosConfigurations
   home-manager.nix         # standalone WSL2/Ubuntu Home Manager output
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
-hosts/                     # thin NixOS host entrypoints
+hosts/
+  fellow-sci/default.nix   # nix-darwin workstation
+  sci/                     # default.nix, hardware.nix, edid.bin
+  scilo/                   # default.nix, hardware.nix
+  koi/default.nix          # VPS, including disko and networking
+  misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
-sci/                       # desktop NixOS config and hardware
-scilo/                     # home server NixOS config and hardware
 home/                      # Home Manager modules
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
@@ -91,7 +90,7 @@ llama-bench -m "$dir/$file" -ngl 99 -fa on -p 512 -n 128 -d 0,4096 -r 3
 The ConBee II USB adapter uses Home Assistant's built-in **Zigbee Home
 Automation (ZHA)** integration. Its dependencies and serial-device permissions
 are enabled through `services.home-assistant.extraComponents` in
-`sci/configuration.nix`.
+`hosts/sci/default.nix`.
 
 After activating the NixOS configuration, open Settings → Devices & services
 in Home Assistant and configure the discovered ConBee II, or add **Zigbee Home
@@ -110,7 +109,7 @@ Upstream instructions: [Zigbee Home Automation](https://www.home-assistant.io/in
 
 ### Desk Knob
 
-The managed automation in `sci/configuration.nix` uses a single press of Desk
+The managed automation in `hosts/sci/default.nix` uses a single press of Desk
 Knob (`8c:65:a3:ff:fe:ba:75:5b`) to control Floor Lamp
 (`light.office_floor_lamp`), Asano Lamp
 (`light.kajplats_e12_cws_globe_800lm`), and Casper Glow (`light.jar_0_fe6e`).
@@ -256,7 +255,7 @@ camera recording settings.
 The scale filter keeps an even width for the E340's portrait video and avoids
 upscaling lower-resolution streams. An odd width makes the H.264 encoder fail
 with `width not divisible by 2`.
-The `eufy` FFmpeg input preset in `sci/configuration.nix` bounds startup probing
+The `eufy` FFmpeg input preset in `hosts/sci/default.nix` bounds startup probing
 to reduce the delay before video appears.
 The integration inspects video headers rather than Eufy's sometimes stale
 codec metadata. If a camera switches between H.265 and H.264, it reconnects
@@ -337,7 +336,7 @@ sudo nixos-container run ha-tailscale -- systemctl stop ha-funnel
 ```
 
 To disable it persistently, remove the container's `ha-funnel` service from
-`sci/configuration.nix` and switch. Do not run `tailscale logout` or delete its
+`hosts/sci/default.nix` and switch. Do not run `tailscale logout` or delete its
 state unless deliberately replacing this node's identity.
 
 References: [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel),
@@ -397,7 +396,7 @@ The Btrfs migration is complete. `sci` uses the filesystem labelled `sci-btrfs`
 with separate `root`, `home`, `nix`, and `persist` subvolumes. On normal boots,
 the initrd resets `root` from the read-only `blank` snapshot before mounting it.
 `/home`, `/nix`, and `/persist` survive resets; system state that must persist
-is listed in `environment.persistence` in `sci/configuration.nix`.
+is listed in `environment.persistence` in `hosts/sci/default.nix`.
 
 The login password hash lives in `/persist/passwords/sciyoshi`, outside Git and
 the Nix store. Update this protected file when changing the password; `passwd`
@@ -500,7 +499,7 @@ Do not commit plaintext secrets.
 
 ## Cross-Architecture Builds
 
-`misaki` and `scipi4` are `aarch64-linux`. Building them from `x86_64-linux`
+`misaki` is `aarch64-linux`. Building it from `x86_64-linux`
 requires binfmt emulation or a remote builder. `scilo` currently has:
 
 ```nix
@@ -550,8 +549,8 @@ echo "run	private/var/run" | sudo tee -a /etc/synthetic.conf
 
 ## koi: OVH VPS
 
-`koi` replaces alpha at `149.56.135.22` (IPv6 `2607:5300:205:200::b755`).
-`hosts/koi.nix` defines its hardware, provider network, disko layout, and base
+`koi` is the OVH VPS at `149.56.135.22` (IPv6 `2607:5300:205:200::b755`).
+`hosts/koi/default.nix` defines its hardware, provider network, disko layout, and base
 services. IPv4 uses DHCP on `ens3`; IPv6 has a static address and an on-link
 gateway. The VPS boots with BIOS GRUB; an ESP also supports removable UEFI boot.
 
@@ -655,11 +654,11 @@ cd ~/.setup
 git fetch origin
 git switch testing-koi
 git rebase origin/main
-# Edit hosts/koi.nix, format, and validate before committing.
-nixfmt hosts/koi.nix
+# Edit hosts/koi/default.nix, format, and validate before committing.
+nixfmt hosts/koi/default.nix
 sudo systemd-run --scope -p MemoryMax=2G -p MemorySwapMax=256M \
   nix eval --raw .#nixosConfigurations.koi.config.system.build.toplevel.drvPath
-git add hosts/koi.nix
+git add hosts/koi/default.nix
 git commit -m 'feat(koi): describe the local change'
 # Comin picks up the commit automatically; no push needed.
 comin status

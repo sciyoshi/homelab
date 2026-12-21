@@ -13,12 +13,12 @@
 {
   imports = [
     # Include the results of the hardware scan.
-    ./hardware-configuration.nix
-    ../nixos/nix-cache.nix
+    ./hardware.nix
+    ../../nixos/nix-cache.nix
   ];
 
   home-manager.users.sciyoshi.imports = [
-    ../home/sci.nix
+    ../../home/sci.nix
   ];
 
   nix.settings.experimental-features = [
@@ -293,12 +293,12 @@
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
   nixpkgs.overlays = [
-    (import ../overlays/herdr-app.nix inputs.nix-ai-tools)
-    (import ../overlays/chatgpt.nix)
-    (import ../overlays/eufy-security.nix)
-    (import ../overlays/home-assistant-google.nix)
-    (import ../overlays/home-assistant-yalexs.nix)
-    (import ../overlays/matter-server.nix)
+    (import ../../overlays/herdr-app.nix inputs.nix-ai-tools)
+    (import ../../overlays/chatgpt.nix)
+    (import ../../overlays/eufy-security.nix)
+    (import ../../overlays/home-assistant-google.nix)
+    (import ../../overlays/home-assistant-yalexs.nix)
+    (import ../../overlays/matter-server.nix)
   ];
 
   services.tailscale = {

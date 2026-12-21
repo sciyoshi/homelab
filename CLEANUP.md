@@ -155,7 +155,7 @@ wallpaper directory and model storage path from the host.
 
 - Split `hosts/fellow-sci/default.nix` into the workstation profile, development
   tools and DNS, and Darwin Comin. Keep Colima-specific addresses configurable.
-- Preserve Determinate as the Nix installation manager, the Comin patch,
+- Preserve Determinate as the Nix installation manager, the Comin
   daemon PATH, admin socket, login agent and stable Full Disk Access launcher.
   Avoid changing the launcher source during file moves.
 - Check GUI session variables, Homebrew apps, development DNS and Comin

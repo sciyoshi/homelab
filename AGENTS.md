@@ -20,11 +20,8 @@ centralized automation and daily deployment.
 - `sci` is the home Linux desktop and has the better GPU for ML workloads.
 - `scilo` is the home Linux server, usually accessed over SSH for persistent
   services or server-side work.
-- `koi` is the OVH VPS replacing alpha, with Btrfs root rollback and Tailscale.
-- `alpha`, `beta`, and `gamma` no longer exist; their configs are historical
-  references.
+- `koi` is the OVH VPS, with Btrfs root rollback and Tailscale.
 - `misaki` is a Raspberry Pi in Montreal used as a borg backup target.
-- `scipi4` likely died and is probably unused now; Home Assistant moved off it.
 - `homeConfigurations.sciyoshi` is intentional: it is the standalone Home
   Manager profile for Ubuntu/WSL2 VMs, not an orphaned host.
 
@@ -36,17 +33,20 @@ Nix generations and deploy tooling.
 
 ```text
 flake.nix                  # inputs + outputs dispatcher
-darwin-configuration.nix   # fellow-sci nix-darwin config
+CLEANUP.md                 # modularization plan and migration checks
 nix/
   darwin.nix               # darwinConfigurations = { fellow-sci = ...; }
   nixos.nix                # nixosConfigurations
   home-manager.nix         # standalone HM for Ubuntu/WSL2 VMs
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
-hosts/                     # NixOS host entrypoints, including koi and retired OVH configs
+hosts/
+  fellow-sci/default.nix   # nix-darwin workstation
+  sci/                     # default.nix, hardware.nix, edid.bin
+  scilo/                   # default.nix, hardware.nix
+  koi/default.nix          # VPS, including disko and networking
+  misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
-sci/                       # home Linux desktop config + hardware
-scilo/                     # home Linux server config + hardware
 home/                      # Home Manager modules shared across hosts/profiles
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
@@ -63,9 +63,7 @@ Hosts and outputs:
 | `sci` | `x86_64-linux` | Home desktop, niri/hyprland, Nvidia GPU, ML workloads |
 | `scilo` | `x86_64-linux` | Home server, persistent services, backups, home automation, media |
 | `koi` | `x86_64-linux` | OVH VPS, Btrfs blank-root restore, Tailscale |
-| `alpha`, `beta`, `gamma` | `x86_64-linux` | Retired OVH configs; no live hosts or deploy targets |
 | `misaki` | `aarch64-linux` | Montreal Raspberry Pi, borg backup target |
-| `scipi4` | `aarch64-linux` | Old/dead Raspberry Pi config; likely unused |
 | `sciyoshi` | `x86_64-linux` | Standalone Home Manager output for Ubuntu/WSL2 VMs |
 
 ## Conventions
@@ -198,12 +196,10 @@ wants to eyeball diffs first.
 
 ## Gotchas
 
-- `misaki` and `scipi4` are `aarch64-linux`; cross-building from `x86_64-linux`
+- `misaki` is `aarch64-linux`. Cross-building from `x86_64-linux`
   needs binfmt or a remote builder.
 - `scilo` has `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` so it can
   cross-build for Raspberry Pi hosts.
-- `scipi4` is likely stale/dead. Do not spend time preserving it unless the user
-  asks or the change explicitly concerns retired host cleanup.
 - `koi` uses disko-managed Btrfs `root`, `home`, `nix`, and `persist` subvolumes.
   The initrd restores `root` from read-only `blank`; service state must be in
   `environment.persistence`. The `no-rollback` specialisation is for recovery.
@@ -237,7 +233,6 @@ wants to eyeball diffs first.
   A daemon that still requires the script needs a manual switch to upgrade.
   The missing `/run/booted-system` log
   also occurs during successful Darwin switches.
-- Retired OVH configs use tmpfs root plus `/persist`.
 - `k3s/traefik-config.yaml` is a Kubernetes-side artifact outside the Nix module
   graph.
 - This repo has local uncommitted work sometimes. Never revert user changes you

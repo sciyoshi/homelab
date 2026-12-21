@@ -16,9 +16,9 @@ in
   imports = [
     inputs.comin.nixosModules.comin
     (modulesPath + "/profiles/qemu-guest.nix")
-    ../nixos/common.nix
-    ../nixos/openssh.nix
-    ../nixos/users.nix
+    ../../nixos/common.nix
+    ../../nixos/openssh.nix
+    ../../nixos/users.nix
   ];
 
   networking.hostName = "koi";

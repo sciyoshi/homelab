@@ -20,11 +20,11 @@
   documentation.enable = false;
 
   # nixpkgs.overlays = [
-  #   (import ./overlays/mysql80.nix)
+  #   (import ../../overlays/mysql80.nix)
   # ];
 
   nixpkgs.overlays = [
-    (import ./overlays/herdr-app.nix specialArgs.inputs.nix-ai-tools)
+    (import ../../overlays/herdr-app.nix specialArgs.inputs.nix-ai-tools)
     (_: prev: {
       direnv = prev.direnv.overrideAttrs (_: {
         doCheck = false;
@@ -147,7 +147,7 @@
   system.activationScripts.preActivation.text =
     let
       launcher = "/usr/local/libexec/comin-launcher";
-      source = ./overlays/comin-launcher.c;
+      source = ../../overlays/comin-launcher.c;
       sourceHash = builtins.hashFile "sha256" source;
       build = pkgs.runCommandCC "comin-launcher" { } ''
         mkdir -p $out/bin
@@ -173,7 +173,7 @@
   };
 
   home-manager.users.sciyoshi = {
-    imports = [ ./home ];
+    imports = [ ../../home ];
     home.packages = [
       pkgs.herdr-app
     ];
