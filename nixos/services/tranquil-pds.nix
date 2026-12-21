@@ -31,6 +31,17 @@ in
     requires = [ "postgresql-setup.service" ];
     after = [ "postgresql-setup.service" ];
     restartTriggers = [ config.environment.etc."tranquil-pds/config.toml".source ];
+
+    # On first activation the persistent mount can hide directories that
+    # tmpfiles already created. ReadWritePaths needs blobs before ExecStart.
+    serviceConfig = {
+      StateDirectory = lib.mkForce [
+        "tranquil-pds"
+        "tranquil-pds/blobs"
+        "tranquil-pds/store"
+      ];
+      StateDirectoryMode = "0750";
+    };
   };
 
   environment.persistence = lib.mkIf (config.fileSystems ? "/persist") {
