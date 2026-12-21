@@ -1,0 +1,16 @@
+# Standalone Standard repository. Restoring this data never requires Paris.
+[repository]
+repository = "opendal:s3"
+
+[repository.options]
+bucket = "sciyoshi-rustic-hot"
+region = "bhs"
+endpoint = "https://s3.bhs.io.cloud.ovh.net"
+root = "/test/critical"
+
+[backup]
+exclude-if-present = [".nobackup", "CACHEDIR.TAG"]
+
+[[backup.snapshots]]
+sources = ["/home/sciyoshi/Documents"]
+as-path = "/personal/documents"

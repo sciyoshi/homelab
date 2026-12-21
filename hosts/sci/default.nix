@@ -1,3 +1,4 @@
+{ pkgs, ... }:
 {
   imports = [
     ./hardware.nix
@@ -25,6 +26,7 @@
       ../../home/linux/local-llm.nix
       ../../home/linux/agents.nix
     ];
+    home.packages = [ pkgs.rustic ];
     homelab.localLLM.dataRoot = "/srv/data";
     services.wpaperd = {
       enable = true;

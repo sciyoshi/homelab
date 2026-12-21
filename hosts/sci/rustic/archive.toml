@@ -1,0 +1,20 @@
+# A single hot/cold repository. Supply the source explicitly during testing.
+[repository]
+repository = "opendal:s3"
+repo-hot = "opendal:s3"
+
+[repository.options-hot]
+bucket = "sciyoshi-rustic-hot"
+region = "bhs"
+endpoint = "https://s3.bhs.io.cloud.ovh.net"
+root = "/test/archive"
+
+[repository.options-cold]
+bucket = "sciyoshi-rustic-cold"
+region = "eu-west-par"
+endpoint = "https://s3.eu-west-par.io.cloud.ovh.net"
+root = "/test/archive"
+default_storage_class = "DEEP_ARCHIVE"
+
+[backup]
+exclude-if-present = [".nobackup", "CACHEDIR.TAG"]

@@ -450,6 +450,117 @@ For troubleshooting, select the `no-rollback` boot specialisation. It adds
 mounts. A failed reset blocks the normal root mount; use this entry or recovery
 media to investigate.
 
+## Rustic backups on sci
+
+The checkout contains two manual test profiles. There are no backup timers.
+Both use the `rustic-sci` S3 user. Keep its YAML file (fields `access_key`
+and `secret_key`) mode 0600, owned by the invoking user. Set
+`OVH_CREDS_FILE` to an absolute path outside the checkout. For initial testing
+the launcher also accepts the Git-ignored `ovh-creds` in the checkout root.
+Never put that file into a Nix expression, store path or backup source.
+
+| Profile | Storage | Input |
+| --- | --- | --- |
+| [critical](hosts/sci/rustic/critical.toml) | BHS Standard, `sciyoshi-rustic-hot/test/critical` | `~/Documents` as `/personal/documents` |
+| [archive](hosts/sci/rustic/archive.toml) | BHS Standard metadata in `sciyoshi-rustic-hot/test/archive`, full repository in `sciyoshi-rustic-cold/test/archive` in Paris | Explicit source required |
+
+The critical repository can be restored directly from BHS. The archive's hot
+metadata lets Rustic browse snapshots while file contents are on tape. Each
+repository has its own password and deduplication scope. Store both passwords
+offline, independently of Vaultwarden, the OVH account and the backed-up hosts.
+The launcher uses the installed Rustic or builds the flake's package before
+loading the S3 keys. Rustic prompts for the repository password by default.
+
+### First live test
+
+These are opt-in steps. `init` and `backup` write to OVH. Run `init` only
+once per new repository. Choose a small, reviewed sample for the first upload.
+Both profiles skip directories marked with `.nobackup` or `CACHEDIR.TAG`.
+
+```sh
+scripts/rustic-sci critical init
+scripts/rustic-sci critical backup --dry-run --ls
+scripts/rustic-sci critical backup
+scripts/rustic-sci critical snapshots
+scripts/rustic-sci critical check --read-data
+dest=$(mktemp -d)
+scripts/rustic-sci critical restore --filter-host sci \
+  --filter-paths /personal/documents latest:/personal/documents "$dest"
+diff -qr "$HOME/Documents" "$dest"
+```
+
+Compare against the included files if there are exclusions or newer edits.
+Back up a second time and check the added bytes. Change one test file and
+restore its previous version by snapshot ID into a fresh directory.
+
+For the archive trial, start with disposable files. Even a test incurs
+[OVH Cold Archive charges](https://www.ovhcloud.com/en-ca/public-cloud/prices/).
+
+```sh
+sample=$(mktemp -d)
+printf 'Rustic archive test\n' > "$sample/probe.txt"
+scripts/rustic-sci archive init
+scripts/rustic-sci archive backup --as-path /trial "$sample"
+scripts/rustic-sci archive ls latest
+```
+
+Check the storage classes in OVH. For this tiny test, request restoration
+of the Paris objects under `test/archive/` in the OVH console. Wait until
+available, then run `scripts/rustic-sci archive restore latest:/trial "$dest"`
+with a new empty `dest` and compare the file with the original. Retrieval
+can take 48 hours and incurs temporary Standard storage and retrieval fees.
+Before using real media, implement and test a [Rustic warm-up command](https://rustic.cli.rs/docs/commands/init/cold_storage.html)
+that requests only the required packs, waits for availability, and can resume.
+[OVH RestoreObject](https://docs.ovhcloud.com/en/guides/storage-and-backup/object-storage/s3-restoring-objects)
+accepts a download window in days and does not support `GlacierJobParameters`.
+
+### Proposed rollout after the test
+
+1. **Define sources once in Nix.** Give each dataset a stable snapshot path,
+   label, policy, and required mounts. Use separate production prefixes, then
+   reuse them when moving a dataset to another host. Keep the old snapshots
+   until the replacement has restored successfully. Review these sources first.
+
+   | Policy | Proposed sources on sci |
+   | --- | --- |
+   | Critical, hourly to BHS and independently to Misaki | Documents, Desktop, personal projects in `~/workspace/projects` and `/srv/data/dev/workspace`, reviewed personal data under `/srv/data/Content/home` |
+   | Critical, daily and before device changes | Home Assistant, Thread, Matter, Eufy, Bluetooth pairing state, necessary Google Home and Eufy credentials |
+   | Archive, daily to BHS/Paris | Pictures, personal videos, original music projects and recordings in `/srv/data/Content`, selected screenshots and large original media |
+   | Rebuild or omit | Nix store, programs, games, downloads, model weights under `/srv/data/dev/ai/models`, caches, logs, reproducible builds, disposable clones |
+
+   Keep work trees out of personal backups unless explicitly approved. Keep
+   local branches, stashes, unpushed commits, edits and untracked files for
+   personal projects. Only omit verified disposable clones. Review ignored
+   files before enabling Git-based exclusions. Stop a job if its source disk
+   is missing, especially the NTFS mount at `/srv/data`.
+
+2. **Capture application state consistently.** Use a root-owned service for
+   an explicit selection from `/persist/var/lib/{hass,thread,matter-server,eufy-security,bluetooth}`
+   and the two required files under `/persist/credentials`. Coordinate a short
+   service stop, read-only Btrfs snapshot of `persist`, and restart before
+   upload. Restart on failure too. Keep the HA configuration and pairing
+   data together. Decide separately whether recorder history is worth keeping.
+   Skip `/persist/var/log`, machine ID and live Tailscale identities. Keep
+   host SSH keys and bootstrap credentials in a separate offline recovery
+   kit where identity continuity is needed. Re-enroll replacement nodes.
+   Keep the backup passwords and S3 keys out of their own recovery path.
+
+3. **Automate after restore tests.** Use systemd timers with catch-up after
+   sleep, retries, and separate success tracking per destination. Install
+   root-owned credentials outside Git and load them with systemd credentials.
+   Keep backup and maintenance access separate. Review bucket versioning,
+   overwrite protection and Object Lock before creating production buckets.
+   Keep existing Borg coverage until replacement restores are verified.
+
+4. **Bound history and test recovery.** Start with 48 hourly critical copies,
+   30 daily, 12 weekly and 12 monthly snapshots per host and dataset.
+   Preview retention and pruning separately. Use `prune --keep-pack 183d`
+   for Paris to allow for OVH's 4,380-hour minimum. Never expire individual
+   repository objects by bucket age. Alert on errors, missing snapshots or
+   low Misaki space. Verify critical restores monthly and retrieve a sample
+   of cold files quarterly. Test a rebuild with an empty cache, including a
+   recovery from Misaki while OVH is unavailable.
+
 ## Common Commands
 
 Enter the dev shell first if direnv has not already done it:
