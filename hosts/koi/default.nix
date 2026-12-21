@@ -27,6 +27,11 @@ in
   nixpkgs.config.allowUnfree = true;
 
   sops.defaultSopsFile = ../../secrets/koi.yaml;
+  sops.age = {
+    keyFile = "/persist/var/lib/sops-nix/key.txt";
+    generateKey = true;
+  };
+
   services.tranquil-pds.settings.server.hostname = "pds.sciyoshi.com";
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.

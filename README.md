@@ -600,8 +600,16 @@ firewall accepts SSH on `tailscale0` and keeps TCP 22 closed on the public IPv4
 and IPv6 addresses. OpenSSH still handles authentication. Root SSH and password
 logins are disabled. Agent forwarding and passwordless sudo remain available.
 
-Koi's file is encrypted to its host age key and the user's ED25519 SSH key
-on `sci`. From the repository root on `sci`, run `sops edit secrets/koi.yaml`.
+On first activation, sops-nix generates a native age identity at
+`/persist/var/lib/sops-nix/key.txt`. It survives root rollback. To read only
+the public recipient on Koi, run
+`sudo grep '^# public key:' /persist/var/lib/sops-nix/key.txt`.
+If the file is lost, a newly generated identity cannot decrypt secrets
+encrypted to the old one. Keep a separate backed-up recipient on `sci`.
+
+During migration, Koi's file is still encrypted to its SSH-derived age
+recipient and the user's ED25519 SSH key on `sci`. From the repository root
+on `sci`, run `sops edit secrets/koi.yaml`.
 Set `cloudflare_dns_api_token` to the raw Cloudflare token for ACME, without
 a `CF_DNS_API_TOKEN=` prefix. If the host key changes, update the Koi
 recipient in `.sops.yaml` and run `sops updatekeys secrets/koi.yaml`.
