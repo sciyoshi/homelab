@@ -53,6 +53,39 @@ secrets.yaml               # sops-encrypted secrets
 .sops.yaml                 # sops recipients
 ```
 
+## Local GGUF models on sci
+
+Run `glimmer` for an offline chat with Muse Glimmer 1.5 30B on the RTX 4080.
+It starts with an 8K context and low reasoning effort. Use `/exit` to release
+the GPU, or `nvtop` in another terminal to watch memory use.
+
+For Pi, close the standalone chat first. Start `glimmer serve` in one terminal,
+then run `pi --model local/glimmer` in the project directory in another.
+The server listens on `127.0.0.1:9931` and uses a 32K context with an 8-bit
+KV cache. Stop it with Ctrl+C when finished to free VRAM. Nothing starts
+at login. Home Manager declares the local provider in
+`~/.config/pi/agent/models.json` on `sci`.
+
+Keep GGUFs in `/srv/data/dev/ai/models/<publisher>/<repo>/<original filename>`.
+The publisher and repo match the Hugging Face download, so different
+quantizations of one release sit together. The separate NTFS drive survives
+root rollback. Home Manager sets `GGUF_MODELS_DIR` and installs CUDA llama.cpp,
+`hf` and `nvtop` on `sci`. Model downloads are independent of rebuilds.
+
+To benchmark Glimmer, run the following with the chat closed. If the model
+is missing, this first downloads the tested revision.
+
+```sh
+repo=unsloth/Muse-Glimmer-1.5-30B-GGUF
+file=Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf
+dir="${GGUF_MODELS_DIR:?}/$repo"
+if mountpoint -q /srv/data && [ ! -e "$dir/$file" ]; then
+  hf download "$repo" "$file" --local-dir "$dir" \
+    --revision ed6648bec6218743a833b54606b4ab8a6fce0d87
+fi
+llama-bench -m "$dir/$file" -ngl 99 -fa on -p 512 -n 128 -d 0,4096 -r 3
+```
+
 ## Zigbee on sci
 
 The ConBee II USB adapter uses Home Assistant's built-in **Zigbee Home
