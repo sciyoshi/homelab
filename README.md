@@ -49,6 +49,7 @@ nixos/                     # shared NixOS modules and service configs
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
+  services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -511,7 +512,7 @@ SOPS recipients are scoped by file in `.sops.yaml`. Use `secrets.yaml` for
 shared secrets and [`secrets/koi.yaml`](#koi-ovh-vps) for Koi. Keep Koi out
 of the shared recipient list.
 
-Host age keys are derived from:
+Hosts using the shared file derive age keys from:
 
 ```text
 /etc/ssh/ssh_host_ed25519_key
@@ -607,19 +608,23 @@ the public recipient on Koi, run
 If the file is lost, a newly generated identity cannot decrypt secrets
 encrypted to the old one. Keep a separate backed-up recipient on `sci`.
 
-During migration, Koi's file is still encrypted to its SSH-derived age
-recipient and the user's ED25519 SSH key on `sci`. From the repository root
-on `sci`, run `sops edit secrets/koi.yaml`.
-Set `cloudflare_dns_api_token` to the raw Cloudflare token for ACME, without
-a `CF_DNS_API_TOKEN=` prefix. If the host key changes, update the Koi
-recipient in `.sops.yaml` and run `sops updatekeys secrets/koi.yaml`.
+Only the native post-quantum age identities on Koi and `sci` can decrypt
+`secrets/koi.yaml`. Koi disables SSH host key import for both age and GnuPG.
+On `sci`, SOPS reads `~/.config/sops/age/keys.txt`. Run
+`sops edit secrets/koi.yaml` from the repository root. Set
+`cloudflare_dns_api_token` to the raw Cloudflare token for ACME, without a
+`CF_DNS_API_TOKEN=` prefix.
+
+To replace a lost Koi identity, update the Koi recipient in `.sops.yaml`.
+Using the backed-up identity on `sci`, run `sops updatekeys secrets/koi.yaml`
+and then `sops rotate -i secrets/koi.yaml` before committing both files.
 
 ### PDS HTTPS on Koi
 
 [`hosts/koi/default.nix`](hosts/koi/default.nix) selects
-[`nixos/services/pds-https.nix`](nixos/services/pds-https.nix) and sets
-`services.tranquil-pds.settings.server.hostname`. The module uses that name
-for Caddy and ACME even while Tranquil is disabled.
+[`nixos/services/tranquil-pds.nix`](nixos/services/tranquil-pds.nix) and sets
+`services.tranquil-pds.settings.server.hostname`. The service imports
+[`nixos/services/pds-https.nix`](nixos/services/pds-https.nix) for Caddy and ACME.
 
 In Cloudflare, keep `koi.sciyoshi.com` pointed at the VPS with A and AAAA
 records. Both `pds` and `*.pds` are DNS-only CNAMEs to `koi.sciyoshi.com`.
@@ -640,13 +645,57 @@ sudo journalctl -b -u acme-order-renew-pds.sciyoshi.com.service -u caddy.service
 systemctl list-timers 'acme*'
 ```
 
-From a workstation, check both names with normal certificate verification.
-Expect HTTP 503 until the Tranquil proxy is configured.
+From a workstation, check both names and confirm `inviteCodeRequired` is true.
 
 ```sh
-curl -I https://pds.sciyoshi.com
-curl -I https://test.pds.sciyoshi.com
+curl -fsS https://pds.sciyoshi.com/xrpc/_health
+curl -fsS https://test.pds.sciyoshi.com/xrpc/_health
+curl -fsS https://pds.sciyoshi.com/xrpc/com.atproto.server.describeServer
 ```
+
+### Tranquil PDS on Koi
+
+Caddy forwards to `127.0.0.1:3000`. Tranquil uses local PostgreSQL and
+filesystem blobs with a 100 MiB per-blob limit. Both `/var/lib/postgresql`
+and `/var/lib/tranquil-pds` survive reboot. Back up the database, blobs, and
+the keys needed to decrypt `secrets/koi.yaml` before relying on the account.
+
+The SOPS field `tranquil_env` contains a multiline systemd environment file
+with independent `MASTER_KEY`, `JWT_SECRET` and `DPOP_SECRET` values. Preserve
+the original master key when restoring the database. Changing the environment
+file restarts Tranquil.
+
+The first account becomes administrator. For an existing account, follow
+the [migration guide](https://atproto.com/guides/account-migration) to retain
+the DID. For a new account, decide whether to configure a separate offline PLC
+recovery key before signing up. Only its public `did:key` goes in
+`PLC_ROTATION_KEY`.
+
+1. On Koi, retrieve the current bootstrap invite privately. It changes on
+   startup while there are no accounts.
+
+   ```sh
+   sudo journalctl -b -u tranquil-pds.service -g 'Bootstrap invite code' -n 1 -o cat
+   ```
+
+2. [Register](https://pds.sciyoshi.com/app/register) with the invite, a
+   temporary handle such as `samuel.pds.sciyoshi.com`, and `did:plc`.
+   Tranquil creates the DID during signup.
+3. Email delivery is disabled. Verification is still required. During
+   testing, read only your own latest signup message on Koi, substituting
+   the address used at signup. Keep the code private.
+
+   ```sh
+   sudo -u tranquil-pds psql -d tranquil-pds -XAt -c \
+     "SELECT body FROM comms_queue WHERE comms_type = 'email_verification'
+      AND recipient = 'your-email@example.com' ORDER BY created_at DESC LIMIT 1"
+   ```
+
+4. In [Settings](https://pds.sciyoshi.com/app/settings), choose **Change
+   Handle → Custom Domain** and enter `sciyoshi.com`. Add the displayed TXT
+   value (`did=did:plc:…`) at `_atproto` in the `sciyoshi.com` zone, then
+   verify the handle. The server's `did:web:pds.sciyoshi.com` is separate
+   from the account DID.
 
 ### Fresh installation
 

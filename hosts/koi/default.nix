@@ -19,7 +19,7 @@ in
     ../../nixos/common.nix
     ../../nixos/openssh.nix
     ../../nixos/users.nix
-    ../../nixos/services/pds-https.nix
+    ../../nixos/services/tranquil-pds.nix
   ];
 
   networking.hostName = "koi";
@@ -30,7 +30,9 @@ in
   sops.age = {
     keyFile = "/persist/var/lib/sops-nix/key.txt";
     generateKey = true;
+    sshKeyPaths = [ ];
   };
+  sops.gnupg.sshKeyPaths = [ ];
 
   services.tranquil-pds.settings.server.hostname = "pds.sciyoshi.com";
 

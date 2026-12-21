@@ -1,0 +1,51 @@
+{ config, lib, ... }:
+let
+  pds = config.services.tranquil-pds;
+in
+{
+  imports = [ ./pds-https.nix ];
+
+  sops.secrets.tranquil_env.restartUnits = [ "tranquil-pds.service" ];
+
+  services.tranquil-pds = {
+    enable = true;
+    database.createLocally = true;
+    environmentFiles = [ config.sops.secrets.tranquil_env.path ];
+    settings = {
+      server = {
+        host = "127.0.0.1";
+        trusted_proxy_count = 1;
+        enable_caddy_on_demand_tls = false;
+        invite_code_required = true;
+        max_blob_size = 100 * 1024 * 1024;
+      };
+      database = {
+        min_connections = 2;
+        max_connections = 20;
+      };
+    };
+  };
+
+  systemd.services.tranquil-pds = {
+    # The setup unit creates the database and peer-authenticated role.
+    requires = [ "postgresql-setup.service" ];
+    after = [ "postgresql-setup.service" ];
+    restartTriggers = [ config.environment.etc."tranquil-pds/config.toml".source ];
+  };
+
+  environment.persistence = lib.mkIf (config.fileSystems ? "/persist") {
+    "/persist".directories = [
+      {
+        directory = pds.dataDir;
+        inherit (pds) user group;
+        mode = "0750";
+      }
+      {
+        directory = "/var/lib/postgresql";
+        user = "postgres";
+        group = "postgres";
+        mode = "0700";
+      }
+    ];
+  };
+}

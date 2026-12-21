@@ -52,6 +52,7 @@ nixos/                     # shared NixOS modules and service configs
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
+  services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -133,8 +134,10 @@ when the why is not obvious from the diff.
 
 SOPS recipients live in `.sops.yaml`. Koi uses `secrets/koi.yaml` and its
 own creation rule. Keep Koi out of the shared `secrets.yaml` recipients.
+Koi uses native PQ age recipients on Koi and sci. Its identity lives at
+`/persist/var/lib/sops-nix/key.txt`. SSH key import is disabled on Koi.
 
-Host age keys are derived from:
+Hosts using the shared file derive age keys from:
 
 ```text
 /etc/ssh/ssh_host_ed25519_key

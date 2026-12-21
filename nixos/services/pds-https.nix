@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
-  inherit (config.services.tranquil-pds.settings.server) hostname;
+  pds = config.services.tranquil-pds;
+  inherit (pds.settings.server) hostname host port;
   aliases = [ "*.${hostname}" ];
 in
 {
@@ -27,8 +28,16 @@ in
     virtualHosts.${hostname} = {
       serverAliases = aliases;
       useACMEHost = hostname;
-      # Keep the TLS endpoint available while Tranquil is being set up.
-      extraConfig = ''respond "Service unavailable" 503'';
+      # Avoid writing OAuth query parameters to the access log.
+      logFormat = null;
+      extraConfig =
+        if pds.enable then
+          ''
+            respond /metrics 404
+            reverse_proxy ${host}:${toString port}
+          ''
+        else
+          ''respond "Service unavailable" 503'';
     };
   };
 
