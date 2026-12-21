@@ -1,0 +1,31 @@
+{
+  "Statement": [
+    {
+      "Sid": "ListHotBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation",
+        "s3:ListBucket",
+        "s3:ListBucketMultipartUploads"
+      ],
+      "Resource": ["arn:aws:s3:::sciyoshi-rustic-hot"]
+    },
+    {
+      "Sid": "ReadAndWritePrimary",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:ListMultipartUploadParts",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": ["arn:aws:s3:::sciyoshi-rustic-hot/primary/*"]
+    },
+    {
+      "Sid": "PreventPrimaryDeletion",
+      "Effect": "Deny",
+      "Action": ["s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::sciyoshi-rustic-hot/primary/*"]
+    }
+  ]
+}

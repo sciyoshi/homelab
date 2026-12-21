@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -14,6 +15,7 @@
     # Preserve Comin's position ahead of the server administration packages.
     inputs.comin.nixosModules.comin
     ../../nixos/users.nix
+    ../../nixos/modules/rustic
     ../../nixos/services/tranquil-pds.nix
   ];
 
@@ -27,6 +29,16 @@
     sshKeyPaths = [ ];
   };
   sops.gnupg.sshKeyPaths = [ ];
+
+  sops.secrets.rustic_primary_env = {
+    sopsFile = ../../secrets/koi-rustic.env;
+    format = "dotenv";
+    key = "";
+  };
+  homelab.rustic.repositories.primary = {
+    profile = ../../nixos/modules/rustic/primary.toml;
+    environmentFile = config.sops.secrets.rustic_primary_env.path;
+  };
 
   services.tranquil-pds.settings = {
     server.hostname = "pds.sciyoshi.com";

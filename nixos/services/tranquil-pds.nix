@@ -1,6 +1,8 @@
 { config, lib, ... }:
 let
   pds = config.services.tranquil-pds;
+  dumpUnit = "postgresqlBackup-${pds.user}";
+  dump = "${config.services.postgresqlBackup.location}/${pds.user}.sql";
 in
 {
   imports = [ ./pds-https.nix ];
@@ -42,6 +44,37 @@ in
         tls = "implicit";
       };
     };
+  };
+
+  # NixOS creates the local database with the same name as the PDS role.
+  # Let the Rustic service request a new dump on every run, including manual retries.
+  services.postgresqlBackup = {
+    enable = true;
+    databases = [ pds.user ];
+    compression = "none";
+    pgdumpOptions = ""; # Restore into the empty database created by NixOS.
+    startAt = [ ];
+  };
+  systemd.services.${dumpUnit} = {
+    requires = [ "postgresql-setup.service" ];
+    after = [ "postgresql-setup.service" ];
+  };
+
+  homelab.rustic.backups.tranquil-pds = {
+    repository = "primary";
+    schedule = "hourly";
+    paths = [
+      dump
+      pds.dataDir
+    ];
+  };
+  systemd.services.rustic-tranquil-pds = {
+    requires = [ "${dumpUnit}.service" ];
+    after = [ "${dumpUnit}.service" ];
+    preStart = ''
+      test -s ${lib.escapeShellArg dump}
+      test -d ${lib.escapeShellArg pds.settings.storage.path}
+    '';
   };
 
   systemd.services.tranquil-pds = {

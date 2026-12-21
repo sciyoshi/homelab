@@ -1,0 +1,19 @@
+# Shared BHS Standard repository. Each host supplies its own S3 credentials.
+[repository]
+repository = "opendal:s3"
+
+[repository.options]
+bucket = "sciyoshi-rustic-hot"
+region = "bhs"
+endpoint = "https://s3.bhs.io.cloud.ovh.net"
+root = "/primary"
+default_storage_class = "STANDARD"
+
+# Apply separately to each workload, even when its source paths change.
+[forget]
+group-by = "host,label"
+keep-hourly = 48
+keep-daily = 30
+keep-weekly = 12
+keep-monthly = 24
+keep-yearly = -1

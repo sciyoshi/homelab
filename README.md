@@ -47,6 +47,7 @@ nixos/                     # shared NixOS modules and service configs
   profiles/                # base, desktop and server profiles
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # administration, OpenSSH, development DNS, gaming and Nvidia
+  modules/rustic/          # scheduled backup jobs and shared BHS profile
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
@@ -60,9 +61,9 @@ home/                      # Home Manager modules
   standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
-scripts/                   # one-off scripts
 secrets.yaml               # shared SOPS secrets
 secrets/koi.yaml           # Koi-only SOPS secrets
+secrets/koi-rustic.env     # SOPS-encrypted backup credentials, once provisioned
 .sops.yaml                 # sops recipients
 ```
 
@@ -450,81 +451,119 @@ For troubleshooting, select the `no-rollback` boot specialisation. It adds
 mounts. A failed reset blocks the normal root mount; use this entry or recovery
 media to investigate.
 
-## Rustic backups on sci
+## Rustic backups
 
-The checkout contains two manual test profiles. There are no backup timers.
-Both use the `rustic-sci` S3 user. Keep its YAML file (fields `access_key`
-and `secret_key`) mode 0600, owned by the invoking user. Set
-`OVH_CREDS_FILE` to an absolute path outside the checkout. For initial testing
-the launcher also accepts the Git-ignored `ovh-creds` in the checkout root.
-Never put that file into a Nix expression, store path or backup source.
+The [NixOS module](nixos/modules/rustic/default.nix) maps each
+`homelab.rustic.repositories` entry to a TOML profile and a runtime
+environment file. Each `homelab.rustic.backups` entry defines a scheduled
+job. Its name becomes the snapshot label. All paths in one job go into a
+single snapshot with their original absolute paths.
 
-| Profile | Storage | Input |
-| --- | --- | --- |
-| [critical](hosts/sci/rustic/critical.toml) | BHS Standard, `sciyoshi-rustic-hot/test/critical` | `~/Documents` as `/personal/documents` |
-| [archive](hosts/sci/rustic/archive.toml) | BHS Standard metadata in `sciyoshi-rustic-hot/test/archive`, full repository in `sciyoshi-rustic-cold/test/archive` in Paris | Explicit source required |
+The shared [primary profile](nixos/modules/rustic/primary.toml) uses BHS
+Standard at `sciyoshi-rustic-hot/primary/`. Clients deduplicate across the
+repository. Give each host its own OVH credentials. Every host with read
+access and the repository password can decrypt every snapshot. Keep the
+password and a working SOPS recovery identity offline.
 
-The critical repository can be restored directly from BHS. The archive's hot
-metadata lets Rustic browse snapshots while file contents are on tape. Each
-repository has its own password and deduplication scope. Store both passwords
-offline, independently of Vaultwarden, the OVH account and the backed-up hosts.
-The launcher uses the installed Rustic or builds the flake's package before
-loading the S3 keys. Rustic prompts for the repository password by default.
+### Enable backups on koi
 
-### First live test
-
-These are opt-in steps. `init` and `backup` write to OVH. Run `init` only
-once per new repository. Choose a small, reviewed sample for the first upload.
-Both profiles skip directories marked with `.nobackup` or `CACHEDIR.TAG`.
+1. The primary repository is initialized. Reuse its existing password.
+   A 403 when listing snapshots can mean that the caller can list the
+   bucket but cannot read another user's objects. Check access before
+   attempting any writes.
+2. In [OVH Object Storage Policy Users](https://github.com/ovh/docs/blob/develop/pages/storage_and_backup/object_storage/s3_identity_and_access_management/guide.en-ie.md),
+   download any existing policy for `rustic-koi` and review it before importing
+   the [writer policy](nixos/modules/rustic/primary-writer.json). It grants
+   bucket-wide listing and read/write access under `primary/`. It denies
+   object deletion there. Overwrites remain possible. Use separate credentials
+   for maintenance.
+3. Use `sops edit secrets/koi-rustic.env` to update the encrypted dotenv file with
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `RUSTIC_PASSWORD`, one
+   assignment per line. Use the same repository password as on sci. The
+   creation rule uses the koi and sci recipients. Stage only the encrypted
+   file. On activation SOPS installs it at `/run/secrets/rustic_primary_env`.
+   `OVH_USER_ID` is for administration. Rustic uses the two S3 keys.
+4. After deploying the reviewed configuration, trigger a backup on
+   koi and inspect both units.
 
 ```sh
-scripts/rustic-sci critical init
-scripts/rustic-sci critical backup --dry-run --ls
-scripts/rustic-sci critical backup
-scripts/rustic-sci critical snapshots
-scripts/rustic-sci critical check --read-data
+sudo systemctl start rustic-tranquil-pds.service
+systemctl list-timers rustic-tranquil-pds.timer
+sudo journalctl -u postgresqlBackup-tranquil-pds -u rustic-tranquil-pds -n 60
+```
+
+Each hourly or manual start requires a fresh online PostgreSQL dump.
+[Tranquil's module](nixos/services/tranquil-pds.nix) disables the independent
+dump timer. A failed dump blocks upload. The snapshot includes
+`/var/backup/postgresql/tranquil-pds.sql` and `/var/lib/tranquil-pds`
+(including blobs and store). The local dump is disposable across reboots.
+Tranquil stays online, so a blob deleted between the dump and upload can be
+missing.
+
+### Verify a PDS restore on sci
+
+From the checkout root, use the recovery identity on sci to load koi's
+credentials for each command. Choose a snapshot ID from the list to keep
+the database and files together.
+
+```sh
+export profile="$PWD/nixos/modules/rustic/primary"
+sops exec-env secrets/koi-rustic.env \
+  'rustic -P "$profile" --no-cache snapshots --filter-host koi --filter-label tranquil-pds'
+read -r snapshot_id
 dest=$(mktemp -d)
-scripts/rustic-sci critical restore --filter-host sci \
-  --filter-paths /personal/documents latest:/personal/documents "$dest"
-diff -qr "$HOME/Documents" "$dest"
+export snapshot_id dest
+sops exec-env secrets/koi-rustic.env \
+  'rustic -P "$profile" --no-cache restore --no-ownership "$snapshot_id" "$dest"'
 ```
 
-Compare against the included files if there are exclusions or newer edits.
-Back up a second time and check the added bytes. Change one test file and
-restore its previous version by snapshot ID into a fresh directory.
+For independent reads using `rustic-sci`, merge the
+[read statement](nixos/modules/rustic/primary-reader.json) into that user's
+existing OVH policy, preserving its bucket listing and other permissions.
+Verify with `rustic -P "$profile" --no-cache check --read-data` under sci's
+own credentials. This statement grants no delete access.
 
-For the archive trial, start with disposable files. Even a test incurs
-[OVH Cold Archive charges](https://www.ovhcloud.com/en-ca/public-cloud/prices/).
+Use a disposable PostgreSQL 18 instance isolated from production, with a
+`tranquil-pds` role and an empty database of the same name owned by it.
+As its database administrator run
+`psql -X -v ON_ERROR_STOP=1 -d tranquil-pds -f "$dest/var/backup/postgresql/tranquil-pds.sql"`.
+Restore `$dest/var/lib/tranquil-pds` with the correct service ownership
+before starting the isolated PDS. Use the matching original
+[`tranquil_env`](#tranquil-pds-on-koi). Block outbound traffic during the
+exercise and verify a known record and its blob before relying on backups.
+
+### Primary retention
+
+The `[forget]` policy in `primary.toml` keeps 48 hourly, 30 daily, 12 weekly,
+24 monthly and all yearly recovery points per host and label. Changing
+the source paths within a job keeps the same history for retention.
+
+Maintenance is manual on sci. Koi's hourly job only backs up. After a
+verified restore, use the primary profile and maintenance credentials with
+delete access. Preview the daily retention decision and weekly cleanup
+separately.
 
 ```sh
-sample=$(mktemp -d)
-printf 'Rustic archive test\n' > "$sample/probe.txt"
-scripts/rustic-sci archive init
-scripts/rustic-sci archive backup --as-path /trial "$sample"
-scripts/rustic-sci archive ls latest
+profile="$PWD/nixos/modules/rustic/primary"
+rustic -P "$profile" --dry-run forget
+rustic -P "$profile" --dry-run prune
 ```
 
-Check the storage classes in OVH. For this tiny test, request restoration
-of the Paris objects under `test/archive/` in the OVH console. Wait until
-available, then run `scripts/rustic-sci archive restore latest:/trial "$dest"`
-with a new empty `dest` and compare the file with the original. Retrieval
-can take 48 hours and incurs temporary Standard storage and retrieval fees.
-Before using real media, implement and test a [Rustic warm-up command](https://rustic.cli.rs/docs/commands/init/cold_storage.html)
-that requests only the required packs, waits for availability, and can resume.
-[OVH RestoreObject](https://docs.ovhcloud.com/en/guides/storage-and-backup/object-storage/s3-restoring-objects)
-accepts a download window in days and does not support `GlacierJobParameters`.
+Review each preview before rerunning its command without `--dry-run`.
+`forget` removes snapshot references. Preview `prune` again after applying
+`forget` to see the new repository-wide space savings. Leave the default
+pack deletion delay in place. Never apply bucket lifecycle expiry to
+individual repository objects.
 
-### Proposed rollout after the test
+### Future backups on sci
 
-1. **Define sources once in Nix.** Give each dataset a stable snapshot path,
-   label, policy, and required mounts. Use separate production prefixes, then
-   reuse them when moving a dataset to another host. Keep the old snapshots
-   until the replacement has restored successfully. Review these sources first.
+1. **Review the selection.** No Rustic timer runs on sci. Cold Archive
+   remains future work.
 
    | Policy | Proposed sources on sci |
    | --- | --- |
-   | Critical, hourly to BHS and independently to Misaki | Documents, Desktop, personal projects in `~/workspace/projects` and `/srv/data/dev/workspace`, reviewed personal data under `/srv/data/Content/home` |
-   | Critical, daily and before device changes | Home Assistant, Thread, Matter, Eufy, Bluetooth pairing state, necessary Google Home and Eufy credentials |
+   | Primary, hourly to BHS and independently to Misaki | Documents, Desktop, personal projects in `~/workspace/projects` and `/srv/data/dev/workspace`, reviewed personal data under `/srv/data/Content/home` |
+   | Primary, daily and before device changes | Home Assistant, Thread, Matter, Eufy, Bluetooth pairing state, necessary Google Home and Eufy credentials |
    | Archive, daily to BHS/Paris | Pictures, personal videos, original music projects and recordings in `/srv/data/Content`, selected screenshots and large original media |
    | Rebuild or omit | Nix store, programs, games, downloads, model weights under `/srv/data/dev/ai/models`, caches, logs, reproducible builds, disposable clones |
 
@@ -552,12 +591,12 @@ accepts a download window in days and does not support `GlacierJobParameters`.
    overwrite protection and Object Lock before creating production buckets.
    Keep existing Borg coverage until replacement restores are verified.
 
-4. **Bound history and test recovery.** Start with 48 hourly critical copies,
-   30 daily, 12 weekly and 12 monthly snapshots per host and dataset.
+4. **Bound history and test recovery.** Use the [primary policy](#primary-retention)
+   for immediately recoverable data.
    Preview retention and pruning separately. Use `prune --keep-pack 183d`
    for Paris to allow for OVH's 4,380-hour minimum. Never expire individual
    repository objects by bucket age. Alert on errors, missing snapshots or
-   low Misaki space. Verify critical restores monthly and retrieve a sample
+   low Misaki space. Verify primary restores monthly and retrieve a sample
    of cold files quarterly. Test a rebuild with an empty cache, including a
    recovery from Misaki while OVH is unavailable.
 
@@ -752,7 +791,8 @@ On `sci`, SOPS reads `~/.config/sops/age/keys.txt`. Run
 
 To replace a lost Koi identity, update the Koi recipient in `.sops.yaml`.
 Using the backed-up identity on `sci`, run `sops updatekeys secrets/koi.yaml`
-and then `sops rotate -i secrets/koi.yaml` before committing both files.
+and then `sops rotate -i secrets/koi.yaml`. Repeat for `secrets/koi-rustic.env`
+if provisioned. Commit the updated encrypted files with the recipient change.
 
 ### PDS HTTPS on Koi
 
@@ -792,8 +832,8 @@ curl -fsS https://pds.sciyoshi.com/xrpc/com.atproto.server.describeServer
 
 Caddy forwards to `127.0.0.1:3000`. Tranquil uses local PostgreSQL and
 filesystem blobs with a 100 MiB per-blob limit. Both `/var/lib/postgresql`
-and `/var/lib/tranquil-pds` survive reboot. Back up the database, blobs, and
-the keys needed to decrypt `secrets/koi.yaml` before relying on the account.
+and `/var/lib/tranquil-pds` survive reboot. [Provision and verify backups](#rustic-backups)
+and preserve the keys needed to decrypt `secrets/koi.yaml` before relying on the account.
 
 The SOPS field `tranquil_env` contains a multiline systemd environment file
 with independent `MASTER_KEY`, `JWT_SECRET` and `DPOP_SECRET` values. Preserve
