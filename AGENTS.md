@@ -51,6 +51,7 @@ nixos/                     # shared NixOS modules and service configs
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
+  services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -61,7 +62,8 @@ home/                      # Home Manager modules shared across hosts/profiles
   standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
-secrets.yaml               # sops-encrypted, age + pgp
+secrets.yaml               # shared SOPS secrets, age + pgp
+secrets/koi.yaml           # Koi-only SOPS secrets
 .sops.yaml                 # recipients
 scripts/                   # one-off shell scripts
 ```
@@ -106,8 +108,9 @@ when the why is not obvious from the diff.
 
 - Formatter is `nixfmt` from nixpkgs. Run it on any Nix file you touch.
 - Prefer extending existing modules over creating new top-level files.
-- Keep host-specific configuration in the existing host files unless the user has
-  asked for a layout refactor.
+- Keep host files minimal. Select modules with imports and supply machine-specific
+  values there. Put service configuration, secret declarations, firewall rules
+  and persistent state in the corresponding module under `nixos/services/`.
 - Shared NixOS bits go in `nixos/`. Shared Home Manager bits go in `home/`.
 - The desktop profile imports the base profile and matching Home Manager
   preferences. Select optional features in the host. Keep monitor and radio
@@ -128,7 +131,8 @@ when the why is not obvious from the diff.
 
 ### Secrets
 
-`secrets.yaml` is sops-encrypted. Recipients live in `.sops.yaml`.
+SOPS recipients live in `.sops.yaml`. Koi uses `secrets/koi.yaml` and its
+own creation rule. Keep Koi out of the shared `secrets.yaml` recipients.
 
 Host age keys are derived from:
 
@@ -136,7 +140,8 @@ Host age keys are derived from:
 /etc/ssh/ssh_host_ed25519_key
 ```
 
-New hosts need their public key added to `.sops.yaml`, then:
+For new hosts that need shared secrets, add their age recipient to the
+shared rule in `.sops.yaml`, then run:
 
 ```sh
 sops updatekeys secrets.yaml

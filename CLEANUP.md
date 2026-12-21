@@ -181,7 +181,9 @@ The host supplies the wallpaper directory and model storage root.
 
 - Separate disko, BIOS/UEFI boot support and OVH networking from the server
   profile. Preserve Tailscale-only SSH, locked passwords, passwordless sudo,
-  IPv6 routing and the absence of required SOPS secrets.
+  IPv6 routing and the dedicated `secrets/koi.yaml` SOPS file.
+- Keep the PDS hostname in the host and HTTPS configuration in
+  `nixos/services/pds-https.nix`.
 - Keep Comin's machine ID, build workaround, mount dependencies, persisted
   state and memory limits. Run repository-wide checks on a workstation.
 - Verify a fresh Tailscale SSH connection, closed WAN SSH, sudo, Comin status

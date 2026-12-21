@@ -19,11 +19,15 @@ in
     ../../nixos/common.nix
     ../../nixos/openssh.nix
     ../../nixos/users.nix
+    ../../nixos/services/pds-https.nix
   ];
 
   networking.hostName = "koi";
   system.stateVersion = "26.11";
   nixpkgs.config.allowUnfree = true;
+
+  sops.defaultSopsFile = ../../secrets/koi.yaml;
+  services.tranquil-pds.settings.server.hostname = "pds.sciyoshi.com";
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];

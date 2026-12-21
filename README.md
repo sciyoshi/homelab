@@ -48,6 +48,7 @@ nixos/                     # shared NixOS modules and service configs
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
+  services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -59,7 +60,8 @@ home/                      # Home Manager modules
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
 scripts/                   # one-off scripts
-secrets.yaml               # sops-encrypted secrets
+secrets.yaml               # shared SOPS secrets
+secrets/koi.yaml           # Koi-only SOPS secrets
 .sops.yaml                 # sops recipients
 ```
 
@@ -505,8 +507,9 @@ home-manager switch --flake ~/.homelab#sciyoshi
 
 ## Secrets
 
-Secrets are encrypted with sops in `secrets.yaml`. Recipients live in
-`.sops.yaml`.
+SOPS recipients are scoped by file in `.sops.yaml`. Use `secrets.yaml` for
+shared secrets and [`secrets/koi.yaml`](#koi-ovh-vps) for Koi. Keep Koi out
+of the shared recipient list.
 
 Host age keys are derived from:
 
@@ -514,7 +517,8 @@ Host age keys are derived from:
 /etc/ssh/ssh_host_ed25519_key
 ```
 
-For a new host, add the host public key to `.sops.yaml`, then re-encrypt:
+For a new host that needs shared secrets, add its age recipient to the
+shared rule in `.sops.yaml`, then update the file:
 
 ```sh
 sops updatekeys secrets.yaml
@@ -596,9 +600,47 @@ firewall accepts SSH on `tailscale0` and keeps TCP 22 closed on the public IPv4
 and IPv6 addresses. OpenSSH still handles authentication. Root SSH and password
 logins are disabled. Agent forwarding and passwordless sudo remain available.
 
-The base installation does not enable k3s or require SOPS
-secrets. Before adding encrypted secrets, add koi's host-derived age recipient
-to `.sops.yaml` and run `sops updatekeys secrets.yaml` locally.
+Koi's file is encrypted to its host age key and the user's ED25519 SSH key
+on `sci`. From the repository root on `sci`, run `sops edit secrets/koi.yaml`.
+Set `cloudflare_dns_api_token` to the raw Cloudflare token for ACME, without
+a `CF_DNS_API_TOKEN=` prefix. If the host key changes, update the Koi
+recipient in `.sops.yaml` and run `sops updatekeys secrets/koi.yaml`.
+
+### PDS HTTPS on Koi
+
+[`hosts/koi/default.nix`](hosts/koi/default.nix) selects
+[`nixos/services/pds-https.nix`](nixos/services/pds-https.nix) and sets
+`services.tranquil-pds.settings.server.hostname`. The module uses that name
+for Caddy and ACME even while Tranquil is disabled.
+
+In Cloudflare, keep `koi.sciyoshi.com` pointed at the VPS with A and AAAA
+records. Both `pds` and `*.pds` are DNS-only CNAMEs to `koi.sciyoshi.com`.
+NixOS ACME uses Cloudflare DNS-01 to issue one Let's Encrypt certificate for
+both PDS names. It writes TXT records directly at `_acme-challenge.pds`
+because the wildcard would otherwise point the challenge at `koi`.
+If the token is IP-restricted, allow both public addresses listed above.
+
+Caddy redirects HTTP to HTTPS and reloads after renewal. The firewall opens
+TCP 80 and 443 and UDP 443 for HTTP/3. Both `/var/lib/acme` and
+`/var/lib/caddy` survive root rollback. Only the ACME renewal unit receives
+the Cloudflare credential.
+
+After deployment, check issuance and the renewal timer on Koi.
+
+```sh
+sudo journalctl -b -u acme-order-renew-pds.sciyoshi.com.service -u caddy.service
+systemctl list-timers 'acme*'
+```
+
+From a workstation, check both names with normal certificate verification.
+Expect HTTP 503 until the Tranquil proxy is configured.
+
+```sh
+curl -I https://pds.sciyoshi.com
+curl -I https://test.pds.sciyoshi.com
+```
+
+### Fresh installation
 
 For a fresh installation, first inspect the target disk and network, authorize
 the homelab SSH key, and complete any provider-mandated password change. Keep
