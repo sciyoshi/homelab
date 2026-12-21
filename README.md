@@ -665,6 +665,14 @@ with independent `MASTER_KEY`, `JWT_SECRET` and `DPOP_SECRET` values. Preserve
 the original master key when restoring the database. Changing the environment
 file restarts Tranquil.
 
+Tranquil sends account mail from `noreply@mail.sciyoshi.com` through
+[Resend SMTP](https://resend.com/docs/send-with-smtp) on port 465 with
+implicit TLS. Keep `mail.sciyoshi.com` verified in Resend. Store the raw
+sending-only API key in `resend_api_key` in `secrets/koi.yaml`. SOPS renders
+the SMTP credentials in `/run/secrets/rendered/tranquil_smtp_env` and
+restarts Tranquil when they change. Rotate this key independently of
+`tranquil_env`.
+
 The first account becomes administrator. For an existing account, follow
 the [migration guide](https://atproto.com/guides/account-migration) to retain
 the DID. For each new `did:plc` account, Tranquil puts Koi's configured
@@ -688,15 +696,10 @@ update existing accounts.
    ```sh
    curl -fsS 'https://plc.directory/did:plc:YOUR_DID_SUFFIX/data' | jq '.rotationKeys'
    ```
-3. Email delivery is disabled. Verification is still required. During
-   testing, read only your own latest signup message on Koi, substituting
-   the address used at signup. Keep the code private.
 
-   ```sh
-   sudo -u tranquil-pds psql -d tranquil-pds -XAt -c \
-     "SELECT body FROM comms_queue WHERE comms_type = 'email_verification'
-      AND recipient = 'your-email@example.com' ORDER BY created_at DESC LIMIT 1"
-   ```
+3. Enter the emailed code on the verification page. If delivery fails, check
+   the Resend email log and the Tranquil service journal on Koi before
+   requesting a fresh code.
 
 4. In [Settings](https://pds.sciyoshi.com/app/settings), choose **Change
    Handle → Custom Domain** and enter `sciyoshi.com`. Add the displayed TXT

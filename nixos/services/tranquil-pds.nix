@@ -6,11 +6,24 @@ in
   imports = [ ./pds-https.nix ];
 
   sops.secrets.tranquil_env.restartUnits = [ "tranquil-pds.service" ];
+  sops.secrets.resend_api_key = { };
+  # Tranquil validates the SMTP username and password as a pair. Supply both
+  # at runtime so the TOML can be validated without the API key at build time.
+  sops.templates.tranquil_smtp_env = {
+    content = ''
+      MAIL_SMARTHOST_USERNAME=resend
+      MAIL_SMARTHOST_PASSWORD=${config.sops.placeholder.resend_api_key}
+    '';
+    restartUnits = [ "tranquil-pds.service" ];
+  };
 
   services.tranquil-pds = {
     enable = true;
     database.createLocally = true;
-    environmentFiles = [ config.sops.secrets.tranquil_env.path ];
+    environmentFiles = [
+      config.sops.secrets.tranquil_env.path
+      config.sops.templates.tranquil_smtp_env.path
+    ];
     settings = {
       server = {
         host = "127.0.0.1";
@@ -22,6 +35,11 @@ in
       database = {
         min_connections = 2;
         max_connections = 20;
+      };
+      email.smarthost = {
+        host = "smtp.resend.com";
+        port = 465;
+        tls = "implicit";
       };
     };
   };

@@ -36,6 +36,7 @@ in
 
   services.tranquil-pds.settings = {
     server.hostname = "pds.sciyoshi.com";
+    email.from_address = "noreply@mail.sciyoshi.com";
     # Public recovery key for new did:plc accounts. Keep the private key offline.
     secrets.plc_rotation_key = "did:key:zDnaeSwDb4HpLKveBwuHc3Kcbb2Gddy9aH4iGjYnw38hqjFY1";
   };
