@@ -22,7 +22,6 @@ in
   ];
 
   networking.hostName = "koi";
-  nixpkgs.hostPlatform = "x86_64-linux";
   system.stateVersion = "26.11";
   nixpkgs.config.allowUnfree = true;
 

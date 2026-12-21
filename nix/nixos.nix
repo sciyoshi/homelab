@@ -1,57 +1,52 @@
-{
-  nixpkgs,
-  home-manager,
-  sops-nix,
-  impermanence,
-  disko,
-  nixos-hardware,
-  ...
-}@inputs:
+{ inputs, home }:
 let
-  makeSystem =
-    hostModules:
-    nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs = { inherit inputs; };
+  mkHost =
+    {
+      system,
+      host,
+      extraModules ? [ ],
+      extraSpecialArgs ? { },
+    }:
+    inputs.nixpkgs.lib.nixosSystem {
+      specialArgs = {
+        inherit inputs;
+      }
+      // extraSpecialArgs;
       modules = [
-        home-manager.nixosModules.home-manager
-        sops-nix.nixosModules.sops
-        impermanence.nixosModules.impermanence
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit inputs; };
-          home-manager.users.sciyoshi = import ../home;
-        }
+        { nixpkgs.hostPlatform = system; }
+        home.nixosModule
+        inputs.sops-nix.nixosModules.sops
+        inputs.impermanence.nixosModules.impermanence
       ]
-      ++ hostModules;
+      ++ extraModules
+      ++ [ host ];
     };
 in
 {
-  "koi" = makeSystem [
-    disko.nixosModules.disko
-    ../hosts/koi
-  ];
-  "scilo" = makeSystem [ ../hosts/scilo ];
-  "sci" = makeSystem [ ../hosts/sci ];
+  koi = mkHost {
+    system = "x86_64-linux";
+    host = ../hosts/koi;
+    extraModules = [ inputs.disko.nixosModules.disko ];
+  };
 
-  "misaki" = nixpkgs.lib.nixosSystem {
-    specialArgs = {
-      inherit nixpkgs;
-    };
-    modules = [
+  scilo = mkHost {
+    system = "x86_64-linux";
+    host = ../hosts/scilo;
+  };
+
+  sci = mkHost {
+    system = "x86_64-linux";
+    host = ../hosts/sci;
+  };
+
+  misaki = mkHost {
+    system = "aarch64-linux";
+    host = ../hosts/misaki.nix;
+    # sd-utils/sd.nix imports the Btrfs image builder from nixpkgs.
+    extraSpecialArgs = { inherit (inputs) nixpkgs; };
+    extraModules = [
       ./sd-utils/sd-aarch64.nix
-      nixos-hardware.nixosModules.raspberry-pi-4
-      home-manager.nixosModules.home-manager
-      sops-nix.nixosModules.sops
-      impermanence.nixosModules.impermanence
-      {
-        home-manager.useGlobalPkgs = true;
-        home-manager.useUserPackages = true;
-        home-manager.extraSpecialArgs = { inherit inputs; };
-        home-manager.users.sciyoshi = import ../home;
-      }
-      ../hosts/misaki.nix
+      inputs.nixos-hardware.nixosModules.raspberry-pi-4
     ];
   };
 }

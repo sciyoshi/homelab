@@ -164,20 +164,7 @@
       fi
     '';
 
-  # Debug output for specialArgs
-  # _debug = builtins.trace "specialArgs: ${builtins.toJSON specialArgs}" null;
-  home-manager.useGlobalPkgs = true;
-  # home-manager.useUserPackages = true;
-  home-manager.extraSpecialArgs = {
-    inherit (specialArgs) inputs;
-  };
-
-  home-manager.users.sciyoshi = {
-    imports = [ ../../home ];
-    home.packages = [
-      pkgs.herdr-app
-    ];
-  };
+  home-manager.users.sciyoshi.home.packages = [ pkgs.herdr-app ];
   programs.zsh.enable = true;
 
   # GUI apps do not source Home Manager's shell session variables. Set them in

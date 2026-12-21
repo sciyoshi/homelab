@@ -37,7 +37,7 @@ CLEANUP.md                 # modularization plan and migration checks
 nix/
   darwin.nix               # darwinConfigurations = { fellow-sci = ...; }
   nixos.nix                # nixosConfigurations
-  home-manager.nix         # standalone HM for Ubuntu/WSL2 VMs
+  home-manager.nix         # NixOS, Darwin and standalone Ubuntu/WSL2 integration
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
 hosts/

@@ -1,13 +1,26 @@
-inputs@{ darwin, home-manager, ... }:
+{ inputs, home }:
+let
+  mkHost =
+    {
+      system,
+      host,
+      extraModules ? [ ],
+    }:
+    inputs.darwin.lib.darwinSystem {
+      inherit system;
+      specialArgs = { inherit inputs; };
+      modules = [
+        inputs.determinate.darwinModules.default
+        home.darwinModule
+      ]
+      ++ extraModules
+      ++ [ host ];
+    };
+in
 {
-  "fellow-sci" = darwin.lib.darwinSystem {
+  fellow-sci = mkHost {
     system = "aarch64-darwin";
-    modules = [
-      inputs.determinate.darwinModules.default
-      inputs.comin.darwinModules.comin
-      ../hosts/fellow-sci
-      home-manager.darwinModules.home-manager
-    ];
-    specialArgs = { inherit inputs; };
+    host = ../hosts/fellow-sci;
+    extraModules = [ inputs.comin.darwinModules.comin ];
   };
 }

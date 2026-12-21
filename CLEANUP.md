@@ -26,7 +26,7 @@ flake.nix
 nix/
   nixos.nix                    # NixOS constructor and host list
   darwin.nix                   # Darwin constructor and host list
-  home-manager.nix             # homeConfigurations.sciyoshi
+  home-manager.nix             # NixOS, Darwin and standalone Home Manager wiring
   shell.nix
   sd-utils/                    # Existing Pi image support
 

@@ -35,24 +35,19 @@
   outputs =
     {
       nixpkgs,
-      sops-nix,
-      impermanence,
       flake-utils,
       home-manager,
-      darwin,
-      nixos-hardware,
-      flox,
-      nix-ai-tools,
       ...
     }@inputs:
+    let
+      home = import ./nix/home-manager.nix inputs;
+    in
     {
-      darwinConfigurations = import ./nix/darwin.nix inputs;
-
-      nixosConfigurations = import ./nix/nixos.nix inputs;
-
-      homeConfigurations = import ./nix/home-manager.nix inputs;
+      darwinConfigurations = import ./nix/darwin.nix { inherit inputs home; };
+      nixosConfigurations = import ./nix/nixos.nix { inherit inputs home; };
+      homeConfigurations = home.standalone;
     }
-    // flake-utils.lib.eachSystem [ "aarch64-darwin" "aarch64-linux" "x86_64-darwin" "x86_64-linux" ] (
+    // flake-utils.lib.eachSystem [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ] (
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
