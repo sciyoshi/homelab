@@ -1,15 +1,23 @@
+{ lib, ... }:
 {
   imports = [
+    ./base.nix
     ../desktop/applications.nix
     ../desktop/audio.nix
     ../desktop/fonts.nix
     ../desktop/networking.nix
     ../desktop/session.nix
-    # Nix merges these imports in reverse order. Keep base packages first.
-    ./base.nix
   ];
 
-  users.users.sciyoshi.extraGroups = [ "networkmanager" ];
+  # Home Manager also follows this setting for profiles and channels.
+  nix.settings.use-xdg-base-directories = lib.mkDefault true;
+  time.timeZone = lib.mkDefault "America/Toronto";
+  i18n.defaultLocale = lib.mkDefault "en_CA.UTF-8";
+
+  users.users.sciyoshi = {
+    description = "Samuel Cormier-Iijima";
+    extraGroups = [ "networkmanager" ];
+  };
   services.printing.enable = true;
   hardware.graphics.enable = true;
 

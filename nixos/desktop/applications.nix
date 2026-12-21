@@ -14,6 +14,7 @@
   environment.systemPackages =
     with pkgs;
     lib.mkBefore [
+      wget
       firefox
       # Relocate ~/.cursor/extensions for both CLI and desktop launches.
       # Extensions start fresh under XDG data. Cursor may still create

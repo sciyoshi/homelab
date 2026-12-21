@@ -2,9 +2,10 @@
 {
   imports = [
     ./hardware/ovh.nix
-    ./common.nix
+    ./profiles/base.nix
+    ./modules/administration.nix
     ./tailscale.nix
-    ./openssh.nix
+    ./modules/openssh.nix
     ./users.nix
     ./borgbackup.nix
     ./secrets.nix
@@ -52,8 +53,6 @@
 
   virtualisation.docker.enable = true;
   virtualisation.oci-containers.backend = "docker";
-
-  nixpkgs.config.allowUnfree = true;
 
   networking.nameservers = [
     "1.1.1.1#one.one.one.one"

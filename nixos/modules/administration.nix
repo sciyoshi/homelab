@@ -1,15 +1,6 @@
-{ pkgs, config, ... }:
+{ pkgs, lib, ... }:
 {
-  imports = [
-    ./nix-cache.nix
-  ];
-
-  nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
-  };
+  time.timeZone = lib.mkDefault "America/Montreal";
 
   environment.systemPackages =
     with pkgs;
@@ -52,11 +43,8 @@
 
   programs.bash.promptInit = "eval \"$(starship init bash)\"";
   programs.zsh.promptInit = "eval \"$(starship init zsh)\"";
-  programs.zsh.enable = true;
   programs.zsh.shellInit = ''
     bindkey "^[[1;5C" forward-word
     bindkey "^[[1;5D" backward-word
   '';
-
-  time.timeZone = "America/Montreal";
 }

@@ -44,9 +44,9 @@ hosts/
   koi/default.nix          # VPS, including disko and networking
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
-  profiles/                # base and desktop profiles
+  profiles/                # base, desktop and server profiles
   desktop/                 # applications, audio, fonts, networking and session
-  modules/                 # development DNS, gaming and Nvidia
+  modules/                 # administration, OpenSSH, development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
@@ -77,6 +77,20 @@ Firefox profile. NixOS installs Firefox.
 See `hosts/sci/default.nix` for optional imports. Its display and radio settings
 live in `hosts/sci/devices.nix`. Keep local inference, gaming, Nvidia, development
 DNS and native Home Assistant specific to machines that need them.
+
+## Linux servers
+
+`scilo` and `koi` import [the server profile](nixos/profiles/server.nix).
+It includes the base account and Nix settings, administration tools, shell
+defaults and OpenSSH. For a new server, register it in `nix/nixos.nix`, import
+its hardware and the server profile, and set the hostname, state version,
+bootloader and storage. Select workloads in the host.
+
+Configure SSH keys, authentication and firewall rules explicitly. The profile
+enables OpenSSH and leaves its firewall setting at the NixOS default. On
+`koi`, the host sets `services.openssh.openFirewall = false` and trusts
+`tailscale0`. Keep Tailscale enrollment, sudo policy, garbage collection and
+upgrades in the host. `misaki` still uses `nixos/configuration.nix`.
 
 ## Local GGUF models on sci
 

@@ -87,8 +87,8 @@ overlays/  scripts/  k3s/
 
 | Profile | What it includes |
 | --- | --- |
-| NixOS base | Nix settings and caches, basic utilities, account identity, shell and locale defaults |
-| NixOS desktop | Base, NetworkManager, Bluetooth, PipeWire, printing, greetd, Niri, Hyprland, polkit, fonts, desktop applications and matching Home Manager imports |
+| NixOS base | Nix settings and caches, account identity, wheel membership and Zsh |
+| NixOS desktop | Base, desktop locale and XDG defaults, NetworkManager, Bluetooth, PipeWire, printing, greetd, Niri, Hyprland, polkit, fonts, desktop applications and matching Home Manager imports |
 | NixOS server | Base, OpenSSH and administration tools. Preserve per-host authentication, firewall, Tailscale enrollment, garbage collection and upgrade policies |
 | Darwin workstation | Determinate Nix, Home Manager, Finder and Dock preferences, keyboard defaults, Touch ID, fonts, Homebrew, common apps and GUI login environment |
 
@@ -107,6 +107,18 @@ To test the desktop profile in isolation, evaluate a host with only the
 platform modules from `nix/nixos.nix`, the desktop profile, a root filesystem,
 bootloader, hostname and state version. Verify that the graphical session
 and Home Manager evaluate without any of `sci`'s optional imports.
+
+### Linux servers
+
+[`nixos/profiles/server.nix`](nixos/profiles/server.nix) composes the base
+profile, administration tools and OpenSSH. `scilo` and `koi` keep their
+existing Montreal timezone, Nix profile locations and locale. The desktop
+profile owns the Toronto timezone, Canadian locale and XDG profile paths.
+
+To test the server profile in isolation, use the same minimal host as for
+the desktop and swap the profile import. Check OpenSSH, the Zsh account
+and administration tools. Verify that Tailscale, Comin, containers, databases,
+rollback and desktop services are absent or disabled.
 
 ### Darwin workstation
 
@@ -206,8 +218,8 @@ the owner before changing recipients and re-encrypting `secrets.yaml`.
 
 ## Migration order
 
-Phases 1–4 are implemented. Phase 5 is next. Phase 4 awaits its runtime
-checks on `fellow-sci` after an approved activation.
+Phases 1–4 and 5a are implemented. The Phase 4 switch on `fellow-sci`
+succeeded. Phase 5b is next.
 
 Each step should be independently reviewable and safe to deploy. Keep flake
 updates, package removals, service moves between machines and policy changes
@@ -224,8 +236,12 @@ in separate work.
    Against `59d4265`, the Home Manager generation is identical and the closure
    diff is empty. `system-path` and `system-applications` list the same store
    paths in a new order, which also rehashes `etc` and the system derivation.
-5. Build the server profile from settings the servers already share. Move
-   `scilo` services individually and separate `koi` provider configuration.
+5. Modularize the servers in independently verifiable steps.
+   - **5a.** Extract the shared server profile for `scilo` and `koi`.
+   - **5b.** Separate `koi` hardware, disko and OVH networking. Keep the
+     existing rollback logic, PDS and SOPS setup intact.
+   - **5c.** Separate `scilo` hardware and storage from its individual services.
+   - **5d.** Separate Borg client configuration from repository hosting.
 6. Share cache data, fonts and Comin remote settings where identical. Keep
    the local checkout first at 5 seconds and GitHub second at 300 seconds.
 7. Consolidate persistence and then the matching `sci` and `koi` rollback

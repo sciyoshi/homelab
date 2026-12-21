@@ -47,9 +47,9 @@ hosts/
   koi/default.nix          # VPS, including disko and networking
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
-  profiles/                # base and desktop profiles
+  profiles/                # base, desktop and server profiles
   desktop/                 # applications, audio, fonts, networking and session
-  modules/                 # development DNS, gaming and Nvidia
+  modules/                 # administration, OpenSSH, development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
@@ -116,6 +116,10 @@ when the why is not obvious from the diff.
 - The desktop profile imports the base profile and matching Home Manager
   preferences. Select optional features in the host. Keep monitor and radio
   settings in `hosts/sci/devices.nix` and the hardware scan separate.
+- The server profile imports the base profile, administration tools and
+  OpenSSH for `scilo` and `koi`. Keep authentication, firewall policy, Tailscale
+  enrollment, garbage collection, upgrades and workload selection host-specific.
+  `misaki` still uses the legacy `nixos/configuration.nix` entrypoint.
 - The Darwin workstation profile holds what every personal Mac gets and its
   Home Manager imports. `darwin/modules/development.nix` and
   `darwin/modules/comin.nix` are optional; select them in the host. The host

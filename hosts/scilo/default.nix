@@ -7,8 +7,7 @@
 {
   imports = [
     ./hardware.nix
-    ../../nixos/common.nix
-    ../../nixos/openssh.nix
+    ../../nixos/profiles/server.nix
     ../../nixos/tailscale.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
@@ -18,7 +17,6 @@
     ../../nixos/rumqttd.nix
   ];
 
-  nixpkgs.config.allowUnfree = true;
   nixpkgs.overlays = [
     (import ../../overlays/filebot)
     (import ../../overlays/pgvecto-rs.nix)
@@ -179,15 +177,9 @@
     gid = 1000;
   };
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.sciyoshi = {
-    isNormalUser = true;
     group = "sciyoshi";
-    extraGroups = [
-      "wheel"
-      "media"
-    ]; # Enable ‘sudo’ for the user.
-    shell = pkgs.zsh;
+    extraGroups = lib.mkAfter [ "media" ];
     initialHashedPassword = "$6$8n5a7Wv2pSxRbnlC$wUaKV9g05iT9USwuBssSG3/CBxNIjgNUw/HqWGcXntKBsVafADCUf8Wv4n0nAvhwUOx0ruPZ/YJKy1rpveERk.";
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHza4EH8WS4lwVWhoLBPqAXv8u3rqGibpPRX5KCxoOwE samuel@cormier-iijima.com"

@@ -14,17 +14,16 @@ let
 in
 {
   imports = [
-    inputs.comin.nixosModules.comin
     (modulesPath + "/profiles/qemu-guest.nix")
-    ../../nixos/common.nix
-    ../../nixos/openssh.nix
+    ../../nixos/profiles/server.nix
+    # Preserve Comin's position ahead of the server administration packages.
+    inputs.comin.nixosModules.comin
     ../../nixos/users.nix
     ../../nixos/services/tranquil-pds.nix
   ];
 
   networking.hostName = "koi";
   system.stateVersion = "26.11";
-  nixpkgs.config.allowUnfree = true;
 
   sops.defaultSopsFile = ../../secrets/koi.yaml;
   sops.age = {
