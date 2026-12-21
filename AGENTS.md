@@ -41,7 +41,7 @@ nix/
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
 hosts/
-  fellow-sci/default.nix   # nix-darwin workstation
+  fellow-sci/default.nix   # Mac: profile, optional modules and machine facts
   sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
   koi/default.nix          # VPS, including disko and networking
@@ -51,7 +51,12 @@ nixos/                     # shared NixOS modules and service configs
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
+darwin/                    # shared nix-darwin modules
+  profiles/workstation.nix # defaults for any personal Mac
+  modules/                 # Determinate, defaults, Homebrew, applications, fonts
+                           # and login environment; optional development and Comin
 home/                      # Home Manager modules shared across hosts/profiles
+  darwin/                  # macOS user preferences
   linux/                   # desktop preferences, agents, gaming and local inference
   standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
@@ -107,6 +112,14 @@ when the why is not obvious from the diff.
 - The desktop profile imports the base profile and matching Home Manager
   preferences. Select optional features in the host. Keep monitor and radio
   settings in `hosts/sci/devices.nix` and the hardware scan separate.
+- The Darwin workstation profile holds what every personal Mac gets and its
+  Home Manager imports. `darwin/modules/development.nix` and
+  `darwin/modules/comin.nix` are optional; select them in the host. The host
+  supplies the state version, user ID, `services.comin.hostname` and
+  `homelab.development.colimaAddress`.
+- nix-darwin merges list options by import depth, so moving a package between
+  Darwin modules reorders `environment.systemPackages` and changes the system
+  derivation. Verify such a change is order-only before accepting it.
 - If a package needs an overlay, put it under `overlays/` and wire it into the
   host that needs it. Do not make overlays global by default.
 - Do not remove `cache.flox.dev` from trusted substituters.

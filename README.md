@@ -38,7 +38,7 @@ nix/
   shell.nix                # devShell
   sd-utils/                # custom sd-image module for misaki
 hosts/
-  fellow-sci/default.nix   # nix-darwin workstation
+  fellow-sci/default.nix   # Mac: profile, optional modules and machine facts
   sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
   koi/default.nix          # VPS, including disko and networking
@@ -48,7 +48,12 @@ nixos/                     # shared NixOS modules and service configs
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # development DNS, gaming and Nvidia
   services/home-assistant/ # native HA on sci, separate from scilo's container
+darwin/                    # shared nix-darwin modules
+  profiles/workstation.nix # defaults for any personal Mac
+  modules/                 # Determinate, defaults, Homebrew, applications, fonts
+                           # and login environment; optional development and Comin
 home/                      # Home Manager modules
+  darwin/                  # macOS user preferences
   linux/                   # desktop preferences, agents, gaming and local inference
   standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
@@ -739,8 +744,9 @@ already-deployed-path behavior above. The local smoke-test commit is saved on
 
 ### Comin on fellow-sci
 
-`fellow-sci` imports Comin's nix-darwin module and targets
-`darwinConfigurations.fellow-sci`. Its remotes follow the same pattern as koi:
+`fellow-sci` imports `darwin/modules/comin.nix`, which pulls in Comin's
+nix-darwin module, and targets `darwinConfigurations.fellow-sci`. The host
+supplies `services.comin.hostname`. Its remotes follow the same pattern as koi:
 `/Users/sciyoshi/.setup` every 5 seconds, then the public GitHub repository every
 300 seconds, using `main` and `testing-fellow-sci`. Only committed changes deploy;
 Comin keeps its own repository and leaves the editable checkout alone. It does

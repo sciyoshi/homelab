@@ -108,6 +108,25 @@ platform modules from `nix/nixos.nix`, the desktop profile, a root filesystem,
 bootloader, hostname and state version. Verify that the graphical session
 and Home Manager evaluate without any of `sci`'s optional imports.
 
+### Darwin workstation
+
+[`hosts/fellow-sci/default.nix`](hosts/fellow-sci/default.nix) selects the
+workstation profile, the development module and Comin. It supplies the state
+version, user ID, Comin hostname and Colima address. `darwin/modules/comin.nix`
+imports the upstream Comin module, so a Mac without it has no Comin options,
+daemon or launcher script. `darwin/modules/development.nix` owns the container
+and VM tooling, the insecure Node.js exception and development DNS.
+
+To test the profile in isolation, evaluate a host with the platform modules
+from `nix/darwin.nix`, the workstation profile, a state version and a user ID.
+Verify that Comin, dnsmasq and the Colima option are absent.
+
+nix-darwin orders list definitions by import depth. Packages defined in an
+imported module land ahead of nix-darwin's own, so phase 4 could not keep the
+old `environment.systemPackages` order. The Home Manager generation and the
+pre-activation script are identical to `59d4265`; `home/darwin` and the Comin
+module use `lib.mkAfter` and `lib.mkBefore` to hold their old positions.
+
 ### Home Manager
 
 `home/default.nix` imports the common shell, Git, Starship, SSH, GPG and XDG
@@ -136,8 +155,8 @@ The host supplies the wallpaper directory and model storage root.
 
 ### fellow-sci
 
-- Split `hosts/fellow-sci/default.nix` into the workstation profile, development
-  tools and DNS, and Darwin Comin. Keep Colima-specific addresses configurable.
+- The host composes the workstation profile, development tools and DNS, and
+  Darwin Comin. The Colima address is `homelab.development.colimaAddress`.
 - Preserve Determinate as the Nix installation manager, the Comin
   daemon PATH, admin socket, login agent and stable Full Disk Access launcher.
   Avoid changing the launcher source during file moves.
@@ -185,7 +204,8 @@ the owner before changing recipients and re-encrypting `secrets.yaml`.
 
 ## Migration order
 
-Phases 1–3 are implemented. Phase 4 is next.
+Phases 1–4 are implemented. Phase 5 is next. Phase 4 awaits its runtime
+checks on `fellow-sci` after an approved activation.
 
 Each step should be independently reviewable and safe to deploy. Keep flake
 updates, package removals, service moves between machines and policy changes
@@ -199,6 +219,9 @@ in separate work.
 3. Extract the Linux desktop and Home Manager profiles. Separate gaming,
    Nvidia, development DNS, local ML and native Home Assistant.
 4. Extract the Darwin workstation and its optional development and Comin modules.
+   Against `59d4265`, the Home Manager generation is identical and the closure
+   diff is empty. `system-path` and `system-applications` list the same store
+   paths in a new order, which also rehashes `etc` and the system derivation.
 5. Build the server profile from settings the servers already share. Move
    `scilo` services individually and separate `koi` provider configuration.
 6. Share cache data, fonts and Comin remote settings where identical. Keep

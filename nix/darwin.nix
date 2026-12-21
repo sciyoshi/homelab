@@ -21,6 +21,5 @@ in
   fellow-sci = mkHost {
     system = "aarch64-darwin";
     host = ../hosts/fellow-sci;
-    extraModules = [ inputs.comin.darwinModules.comin ];
   };
 }
