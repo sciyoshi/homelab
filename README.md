@@ -39,18 +39,36 @@ nix/
   sd-utils/                # custom sd-image module for misaki
 hosts/
   fellow-sci/default.nix   # nix-darwin workstation
-  sci/                     # default.nix, hardware.nix, edid.bin
+  sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
   koi/default.nix          # VPS, including disko and networking
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
+  profiles/                # base and desktop profiles
+  desktop/                 # applications, audio, fonts, networking and session
+  modules/                 # development DNS, gaming and Nvidia
+  services/home-assistant/ # native HA on sci, separate from scilo's container
 home/                      # Home Manager modules
+  linux/                   # desktop preferences, agents, gaming and local inference
+  standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
 scripts/                   # one-off scripts
 secrets.yaml               # sops-encrypted secrets
 .sops.yaml                 # sops recipients
 ```
+
+## Linux desktops
+
+For a new desktop, register the host in `nix/nixos.nix`, import its hardware
+and `nixos/profiles/desktop.nix`, and set the hostname, state version, bootloader
+and login credentials. The desktop profile includes the base profile and
+Niri and Hyprland sessions. Home Manager configures Waybar, Wofi and the
+Firefox profile. NixOS installs Firefox.
+
+See `hosts/sci/default.nix` for optional imports. Its display and radio settings
+live in `hosts/sci/devices.nix`. Keep local inference, gaming, Nvidia, development
+DNS and native Home Assistant specific to machines that need them.
 
 ## Local GGUF models on sci
 
@@ -67,7 +85,7 @@ at login. Home Manager declares the local provider in
 
 Keep GGUFs in `/srv/data/dev/ai/models/<publisher>/<repo>/<original filename>`.
 The publisher and repo match the Hugging Face download, so different
-quantizations of one release sit together. The separate NTFS drive survives
+quantizations of one release sit together. The separate Btrfs data drive survives
 root rollback. Home Manager sets `GGUF_MODELS_DIR` and installs CUDA llama.cpp,
 `hf` and `nvtop` on `sci`. Model downloads are independent of rebuilds.
 
@@ -90,7 +108,7 @@ llama-bench -m "$dir/$file" -ngl 99 -fa on -p 512 -n 128 -d 0,4096 -r 3
 The ConBee II USB adapter uses Home Assistant's built-in **Zigbee Home
 Automation (ZHA)** integration. Its dependencies and serial-device permissions
 are enabled through `services.home-assistant.extraComponents` in
-`hosts/sci/default.nix`.
+`nixos/services/home-assistant/default.nix`.
 
 After activating the NixOS configuration, open Settings → Devices & services
 in Home Assistant and configure the discovered ConBee II, or add **Zigbee Home
@@ -109,8 +127,8 @@ Upstream instructions: [Zigbee Home Automation](https://www.home-assistant.io/in
 
 ### Desk Knob
 
-The managed automation in `hosts/sci/default.nix` uses a single press of Desk
-Knob (`8c:65:a3:ff:fe:ba:75:5b`) to control Floor Lamp
+The managed automation in `nixos/services/home-assistant/automations.nix` uses a
+single press of Desk Knob (`8c:65:a3:ff:fe:ba:75:5b`) to control Floor Lamp
 (`light.office_floor_lamp`), Asano Lamp
 (`light.kajplats_e12_cws_globe_800lm`), and Casper Glow (`light.jar_0_fe6e`).
 If any reports on, it turns all three off; otherwise it turns all three on.
@@ -255,8 +273,8 @@ camera recording settings.
 The scale filter keeps an even width for the E340's portrait video and avoids
 upscaling lower-resolution streams. An odd width makes the H.264 encoder fail
 with `width not divisible by 2`.
-The `eufy` FFmpeg input preset in `hosts/sci/default.nix` bounds startup probing
-to reduce the delay before video appears.
+The `eufy` FFmpeg input preset in `nixos/services/home-assistant/eufy.nix`
+bounds startup probing to reduce the delay before video appears.
 The integration inspects video headers rather than Eufy's sometimes stale
 codec metadata. If a camera switches between H.265 and H.264, it reconnects
 the go2rtc input so the transcoder sees the correct format. It also waits for
@@ -336,8 +354,9 @@ sudo nixos-container run ha-tailscale -- systemctl stop ha-funnel
 ```
 
 To disable it persistently, remove the container's `ha-funnel` service from
-`hosts/sci/default.nix` and switch. Do not run `tailscale logout` or delete its
-state unless deliberately replacing this node's identity.
+`nixos/services/home-assistant/funnel.nix` and switch. Do not run
+`tailscale logout` or delete its state unless deliberately replacing this
+node's identity.
 
 References: [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel),
 [Funnel CLI](https://tailscale.com/docs/reference/tailscale-cli/funnel), and
@@ -396,7 +415,8 @@ The Btrfs migration is complete. `sci` uses the filesystem labelled `sci-btrfs`
 with separate `root`, `home`, `nix`, and `persist` subvolumes. On normal boots,
 the initrd resets `root` from the read-only `blank` snapshot before mounting it.
 `/home`, `/nix`, and `/persist` survive resets; system state that must persist
-is listed in `environment.persistence` in `hosts/sci/default.nix`.
+is listed in `hosts/sci/rollback.nix` and the service modules under
+`nixos/services/home-assistant/`.
 
 The login password hash lives in `/persist/passwords/sciyoshi`, outside Git and
 the Nix store. Update this protected file when changing the password; `passwd`

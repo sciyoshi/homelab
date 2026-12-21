@@ -42,12 +42,18 @@ nix/
   sd-utils/                # custom sd-image module for misaki
 hosts/
   fellow-sci/default.nix   # nix-darwin workstation
-  sci/                     # default.nix, hardware.nix, edid.bin
+  sci/                     # default.nix, hardware.nix, devices.nix, edid.bin, rollback.nix
   scilo/                   # default.nix, hardware.nix
   koi/default.nix          # VPS, including disko and networking
   misaki.nix               # Raspberry Pi backup target
 nixos/                     # shared NixOS modules and service configs
+  profiles/                # base and desktop profiles
+  desktop/                 # applications, audio, fonts, networking and session
+  modules/                 # development DNS, gaming and Nvidia
+  services/home-assistant/ # native HA on sci, separate from scilo's container
 home/                      # Home Manager modules shared across hosts/profiles
+  linux/                   # desktop preferences, agents, gaming and local inference
+  standalone.nix           # Ubuntu/WSL2 user and generic Linux settings
 overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
 secrets.yaml               # sops-encrypted, age + pgp
@@ -97,7 +103,10 @@ when the why is not obvious from the diff.
 - Prefer extending existing modules over creating new top-level files.
 - Keep host-specific configuration in the existing host files unless the user has
   asked for a layout refactor.
-- Shared NixOS bits go in `nixos/`; shared Home Manager bits go in `home/`.
+- Shared NixOS bits go in `nixos/`. Shared Home Manager bits go in `home/`.
+- The desktop profile imports the base profile and matching Home Manager
+  preferences. Select optional features in the host. Keep monitor and radio
+  settings in `hosts/sci/devices.nix` and the hardware scan separate.
 - If a package needs an overlay, put it under `overlays/` and wire it into the
   host that needs it. Do not make overlays global by default.
 - Do not remove `cache.flox.dev` from trusted substituters.

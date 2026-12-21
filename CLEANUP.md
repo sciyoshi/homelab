@@ -56,7 +56,7 @@ home/
   development.nix  ai-tools.nix
   linux/                       # Desktop, Waybar, Wofi, browsers, gaming, local LLM
   darwin/                      # macOS user preferences
-  standalone.nix               # Current home/linux.nix for Ubuntu/WSL2
+  standalone.nix               # Ubuntu/WSL2 user and generic Linux settings
 
 shared/                        # Common cache data, fonts, Comin remotes
 overlays/  scripts/  k3s/
@@ -96,54 +96,37 @@ Keep deployment, containers, exit-node routing, GPUs, gaming, rollback and
 individual services opt-in. A new Linux desktop should be usable without an
 Nvidia GPU, `/srv/data`, home automation radios or a particular monitor.
 
-### Example host
+### Linux desktop
 
-This sketch of `hosts/sci/default.nix` shows the intended split. Keep the
-hardware scan in `hardware.nix` and device-specific settings such as the
-monitor EDID and radio paths in `devices.nix`.
+[`hosts/sci/default.nix`](hosts/sci/default.nix) selects the desktop profile
+and optional features. The hardware scan lives in `hardware.nix`. The monitor
+EDID, radio paths and storage settings live in `devices.nix`. Keep the current
+rollback and persistence rules in `hosts/sci/rollback.nix` until phase 7.
 
-```nix
-{
-  imports = [
-    ./hardware.nix
-    ./devices.nix
-    ../../nixos/profiles/desktop.nix
-    ../../nixos/modules/btrfs-rollback.nix
-    ../../nixos/modules/nvidia.nix
-    ../../nixos/modules/gaming.nix
-    ../../nixos/modules/development.nix
-    ../../nixos/services/home-assistant
-  ];
-
-  networking.hostName = "sci";
-  system.stateVersion = "25.05";
-
-  home-manager.users.sciyoshi.imports = [
-    ../../home/linux/local-llm.nix
-  ];
-}
-```
+To test the desktop profile in isolation, evaluate a host with only the
+platform modules from `nix/nixos.nix`, the desktop profile, a root filesystem,
+bootloader, hostname and state version. Verify that the graphical session
+and Home Manager evaluate without any of `sci`'s optional imports.
 
 ### Home Manager
 
-Keep shell, Git, Starship, SSH, GPG and XDG conventions in the common user
-environment. Extract development tools and coding agents from `home/common.nix`.
-Initially import both everywhere they are present today. Review server package
-reductions separately. Keep the full development environment available on
-`sci`, `fellow-sci` and the standalone profile.
+`home/default.nix` imports the common shell, Git, Starship, SSH, GPG and XDG
+settings alongside `development.nix` and `ai-tools.nix` on all hosts. Review
+server package reductions separately. Keep the full development environment
+available on `sci`, `fellow-sci` and the standalone profile.
 
-Split `home/sci.nix` into reusable desktop preferences, gaming and local ML.
-Keep the Firefox profile paired with the system Firefox package. Keep CUDA,
-Glimmer, Pi's local provider and the model directory together. Supply the
-wallpaper directory and model storage path from the host.
+`home/linux/` contains desktop preferences, gaming, agents and local ML.
+The desktop profile pairs the Firefox profile with the system package.
+`local-llm.nix` keeps CUDA, Glimmer and Pi's local provider together.
+The host supplies the wallpaper directory and model storage root.
 
 ## Host-specific work and checks
 
 ### sci
 
-- Move the native Home Assistant stack out of `hosts/sci/default.nix`.
-  Group automations, Google credentials, Thread/Matter, Eufy/go2rtc and the
-  separate Tailscale Funnel under `nixos/services/home-assistant/`.
+- Native Home Assistant lives in `nixos/services/home-assistant/`. The
+  integration modules own their persistent state. The host supplies the
+  credential directory and radio settings.
 - Preserve the radio paths, interface-specific firewall rules, state ownership
   and the independent `ha-sci` identity. Switching desktop Tailscale accounts
   must leave the HA endpoint available.
@@ -201,6 +184,8 @@ Their SOPS recipients remain in `.sops.yaml`. Review those separately with
 the owner before changing recipients and re-encrypting `secrets.yaml`.
 
 ## Migration order
+
+Phases 1–3 are implemented. Phase 4 is next.
 
 Each step should be independently reviewable and safe to deploy. Keep flake
 updates, package removals, service moves between machines and policy changes

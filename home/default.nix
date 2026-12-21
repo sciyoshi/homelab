@@ -2,6 +2,8 @@
 {
   imports = [
     ./common.nix
+    ./ai-tools.nix
+    ./development.nix
     ./shell.nix
     ./git.nix
     ./starship.nix

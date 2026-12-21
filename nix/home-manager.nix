@@ -34,7 +34,7 @@ in
     inherit extraSpecialArgs;
     modules = [
       commonHome
-      ../home/linux.nix
+      ../home/standalone.nix
     ];
   };
 }

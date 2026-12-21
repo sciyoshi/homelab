@@ -4,7 +4,6 @@
 {
   config,
   lib,
-  pkgs,
   modulesPath,
   ...
 }:
@@ -24,18 +23,6 @@
   ];
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-amd" ];
-  boot.kernelParams = [
-    "drm.edid_firmware=DP-3:edid/MonitorEDID.bin"
-    "video=DP-3:e"
-    "nvidia_drm.fbdev=1"
-    "nvidia-drm.modeset=1"
-  ];
-  hardware.firmware = [
-    (pkgs.runCommand "edid-firmware" { } ''
-      mkdir -p $out/lib/firmware/edid
-      cp ${./edid.bin} $out/lib/firmware/edid/MonitorEDID.bin
-    '')
-  ];
   boot.extraModulePackages = [ ];
 
   fileSystems."/" = {
