@@ -42,6 +42,15 @@
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.systemd-boot.configurationLimit = 3;
 
+  services.btrfs.autoScrub = {
+    enable = true;
+    interval = "monthly";
+    fileSystems = [
+      "/"
+      "/srv/data"
+    ];
+  };
+
   # Impermanence behavior and recovery notes are in README.md.
   boot.initrd.systemd.services.rollback = {
     description = "Restore the empty Btrfs root";

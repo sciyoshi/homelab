@@ -80,12 +80,12 @@
   };
 
   fileSystems."/srv/data" = {
-    device = "/dev/disk/by-uuid/11E90BFF7F639C7F";
-    fsType = "ntfs-3g";
+    device = "/dev/disk/by-label/sci-data";
+    fsType = "btrfs";
     options = [
-      "permissions"
-      "users"
-      "uid=sciyoshi"
+      "subvol=data"
+      "compress=zstd"
+      "noatime"
     ];
   };
 
