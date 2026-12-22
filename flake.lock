@@ -736,7 +736,8 @@
         "nix-ai-tools": "nix-ai-tools",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_8",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "tangled": "tangled"
       }
     },
     "rust-analyzer-src": {
@@ -802,6 +803,24 @@
         "owner": "nix-systems",
         "repo": "default",
         "type": "github"
+      }
+    },
+    "tangled": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796668999,
+        "narHash": "sha256-k5qfFx6arXOLVx1lVnzSVZtUfaUL87HK6mlVwbRJ2/Y=",
+        "ref": "refs/tags/v1.20.2",
+        "rev": "cb737fdd78d9c4efd7d284495df643d204840fe9",
+        "shallow": true,
+        "type": "git",
+        "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
+      },
+      "original": {
+        "ref": "refs/tags/v1.20.2",
+        "shallow": true,
+        "type": "git",
+        "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
       }
     },
     "treefmt-nix": {

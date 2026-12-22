@@ -51,6 +51,7 @@ nixos/                     # shared NixOS modules and service configs
   services/monitoring/     # Prometheus, Alertmanager, Grafana and backup metrics
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
+  services/tangled-knot.nix # Git hosting on Koi, Caddy and hourly backups
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
   services/vaultwarden.nix # Vaultwarden on scilo and hourly Rustic backups
 darwin/                    # shared nix-darwin modules
@@ -962,6 +963,44 @@ update existing accounts.
    verify the handle. The server's `did:web:pds.sciyoshi.com` is separate
    from the account DID.
 
+### Tangled Knot on Koi
+
+Keep `git.sciyoshi.com` as a DNS-only CNAME to `koi.sciyoshi.com`. The name
+is the Knot's identity. [Knot](nixos/services/tangled-knot.nix) uses the
+PDS's public Caddy listeners with its own DNS-01 certificate and a loopback
+backend on port 5555. Git SSH goes directly to Knot on TCP 2222. Host SSH
+stays on the tailnet.
+
+The `sciyoshi.com` DID administers the Knot. Membership controls repository
+creation. Knot publishes the ACME contact address as its operator email.
+New repositories use SHA-256, which precludes direct GitHub mirroring.
+See [Tangled's setup guide](https://tangled.org/docs/self-hosting/knot/).
+
+Keep `knot_master_key` in `secrets/koi.yaml` and back up the SOPS recovery
+identity off-host. SOPS renders `KNOT_MASTER_KEY` at runtime. Never generate
+a replacement for an existing Knot. The original key unlocks the sealed
+signing keys in `/var/lib/knot`.
+
+After deployment, check the service and relay discovery on Koi.
+
+```sh
+systemctl status knot-rs caddy
+curl -fsS https://git.sciyoshi.com/xrpc/_health
+knot-server --config /etc/knot/config.toml doctor
+sudo systemctl start rustic-tangled-knot.service
+systemctl list-timers rustic-tangled-knot.timer
+```
+
+Sign in as `sciyoshi.com`, add `git.sciyoshi.com` in
+[Settings → Knots](https://tangled.org/settings/knots), then try a push
+to a new repository using its SSH URL.
+
+The hourly `tangled-knot` Rustic job backs up the live `/var/lib/knot`
+directory, including repositories, LFS objects, sealed keys and the SSH
+host key. Writes can race the backup. For recovery, stop `knot-rs`, restore
+the whole directory into the persistent mount with owner `knot:knot`, and
+check that the original master key is available before restarting.
+
 ### Fresh installation
 
 For a fresh installation, first inspect the target disk and network, authorize
@@ -1054,7 +1093,7 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   failed scrape target or a failed backup collector alerts separately.
   This setup cannot send email while koi or its notification path is down.
 
-Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
+Caddy binds Grafana to `100.102.219.23:443` and the PDS and Knot to the public
 addresses. Koi's Prometheus, Alertmanager, exporters and Grafana backend
 listen on loopback. Prometheus also scrapes sci and scilo over Tailscale on TCP
 4243 (Comin) and 9100 (Node Exporter). The `comin-metrics` and `node-metrics`

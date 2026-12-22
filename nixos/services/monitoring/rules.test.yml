@@ -67,7 +67,7 @@ tests:
         alertname: BackupStale
         exp_alerts: []
 
-  - name: Vaultwarden fails while the PDS keeps succeeding
+  - name: Vaultwarden fails while Koi backups keep succeeding
     interval: 1m
     input_series:
       - series: 'node_systemd_unit_state{job="node",host="scilo",name="rustic-vaultwarden.service",state="failed"}'
@@ -75,6 +75,8 @@ tests:
       - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="vaultwarden"}'
         values: '0+0x91 5520'
       - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"}'
+        values: '0+0x59 3600+0x32'
+      - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tangled-knot"}'
         values: '0+0x59 3600+0x32'
     alert_rule_test:
       - eval_time: 60m
@@ -108,6 +110,10 @@ tests:
           - exp_labels: {host: koi, backup: tranquil-pds}
             exp_annotations:
               summary: No tranquil-pds backup timestamp
+              description: Check the Rustic timer, backup journals and node exporter textfile collector.
+          - exp_labels: {host: koi, backup: tangled-knot}
+            exp_annotations:
+              summary: No tangled-knot backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
           - exp_labels: {host: scilo, backup: vaultwarden}
             exp_annotations:

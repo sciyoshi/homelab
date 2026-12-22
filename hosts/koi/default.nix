@@ -4,6 +4,12 @@
   pkgs,
   ...
 }:
+let
+  publicAddresses = [
+    "149.56.135.22"
+    "[2607:5300:205:200::b755]"
+  ];
+in
 {
   imports = [
     ./hardware.nix
@@ -16,6 +22,7 @@
     ../../nixos/users.nix
     ../../nixos/modules/rustic
     ../../nixos/services/tranquil-pds.nix
+    ../../nixos/services/tangled-knot.nix
     ../../nixos/services/monitoring/exporters.nix
     ../../nixos/services/monitoring/backup.nix
     ../../nixos/services/monitoring
@@ -49,11 +56,17 @@
     secrets.plc_rotation_key = "did:key:zDnaeSwDb4HpLKveBwuHc3Kcbb2Gddy9aH4iGjYnw38hqjFY1";
   };
 
-  # Keep the public PDS and tailnet-only Grafana on separate HTTPS sockets.
-  services.caddy.virtualHosts."pds.sciyoshi.com".listenAddresses = [
-    "149.56.135.22"
-    "[2607:5300:205:200::b755]"
-  ];
+  services.tangled.knot-rs.settings = {
+    server = {
+      hostname = "git.sciyoshi.com";
+      admins = [ "did:plc:ukqg7v5okmumzir7hr6re6jo" ]; # sciyoshi.com
+    };
+    contact.email = config.security.acme.defaults.email;
+  };
+
+  # Keep the public services and tailnet-only Grafana on separate HTTPS sockets.
+  services.caddy.virtualHosts."pds.sciyoshi.com".listenAddresses = publicAddresses;
+  services.caddy.virtualHosts."git.sciyoshi.com".listenAddresses = publicAddresses;
   services.grafana.settings.server.domain = "grafana.sciyoshi.com";
   homelab.monitoring = {
     tailnetIP = "100.102.219.23";
