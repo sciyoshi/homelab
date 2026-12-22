@@ -540,17 +540,20 @@ before starting the isolated PDS. Use the matching original
 [`tranquil_env`](#tranquil-pds-on-koi). Block outbound traffic during the
 exercise and verify a known record and its blob before relying on backups.
 
-### Vaultwarden database on scilo
+### Vaultwarden database and attachments on scilo
 
 Every hourly or manual start of `rustic-vaultwarden.service` uses SQLite's
 online backup API to copy `/var/lib/bitwarden_rs/db.sqlite3`, including
-committed WAL changes. It checks the `users` and `ciphers` tables and runs
-`PRAGMA integrity_check` before uploading. The root-only copy under
-`/run/rustic-vaultwarden/` disappears when the job finishes.
+committed WAL changes. It checks the `users` and `ciphers` tables, runs
+`PRAGMA integrity_check` and copies the adjacent `attachments/` tree.
+Both go into one `primary/` snapshot. A missing or wrong-sized attachment
+referenced by the copied database fails the job before upload. Retry if a
+deletion raced the copy. The root-only staging directory under
+`/run/rustic-vaultwarden/` disappears when the job finishes. Revisit its
+tmpfs space requirements if attachments grow substantially.
 
-Only the database goes to `primary/`. Keep the separate local backup in
-`/media/local/backup/vaultwarden` for attachments, Sends and RSA keys.
-The legacy Borg job still points to retired `alpha` and has been failing.
+Keep the separate local backup in `/media/local/backup/vaultwarden` for
+Sends and RSA keys. Older OVH snapshots such as `ffe71b07` cover only the database.
 
 1. Review any existing policy for `rustic-scilo` before importing
    [scilo-writer.json](nixos/modules/rustic/scilo-writer.json) in OVH.
@@ -584,16 +587,28 @@ dest=$(mktemp -d)
 export snapshot_id dest
 sops exec-env secrets/scilo-rustic.env \
   'rustic -P "$profile" --no-cache restore --no-ownership "$snapshot_id" "$dest"'
-nix shell .#nixosConfigurations.scilo.pkgs.sqlite.bin -c sqlite3 -readonly -bail \
-  "$dest/run/rustic-vaultwarden/db.sqlite3" \
-  'SELECT 1 FROM users LIMIT 0; SELECT 1 FROM ciphers LIMIT 0; PRAGMA integrity_check;'
+export restored="$dest/run/rustic-vaultwarden"
+nix shell .#nixosConfigurations.scilo.pkgs.sqlite.bin -c sh -c \
+  'cd "$restored" && test -d attachments && exec sqlite3 -readonly -bail db.sqlite3' <<'SQL'
+SELECT 1 FROM users LIMIT 0;
+SELECT 1 FROM ciphers LIMIT 0;
+PRAGMA integrity_check;
+SELECT count(*) FROM (
+  SELECT 'attachments/' || cipher_uuid || '/' || id, file_size FROM attachments
+  EXCEPT
+  SELECT name, length(data) FROM fsdir('attachments') WHERE typeof(data) = 'blob'
+);
+SQL
 ```
 
-Expect `ok`. Treat the restored database as sensitive and remove the
+Expect `ok` and `0` missing or wrong-sized attachments. Treat the restored
+files as sensitive and remove the
 temporary directory after testing. For live recovery, stop Vaultwarden,
-preserve the old database and its WAL and SHM files together, and install
-the verified copy as `vaultwarden:vaultwarden` with mode `0600`. Keep the
-old sidecars out of the restored directory before restarting Vaultwarden.
+preserve the old attachment tree, database and WAL and SHM files together,
+and install the verified database and matching `attachments/` directory under
+`/var/lib/bitwarden_rs/` as `vaultwarden:vaultwarden` with mode `0600` on
+files and `0700` on directories. Keep the old sidecars out of the restored
+directory before restarting Vaultwarden.
 
 ### Primary retention
 

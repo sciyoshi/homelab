@@ -9,6 +9,7 @@ let
   database = "${dataDir}/db.sqlite3";
   runtimeDir = "rustic-vaultwarden";
   snapshot = "/run/${runtimeDir}/db.sqlite3";
+  attachments = "/run/${runtimeDir}/attachments";
   sqlite = "${pkgs.sqlite}/bin/sqlite3";
 in
 {
@@ -20,25 +21,13 @@ in
 
   environment.persistence."/persist".directories = [ dataDir ];
 
-  services.borgbackup.jobs.vaultwarden = {
-    paths = config.services.vaultwarden.backupDir;
-    encryption.mode = "repokey";
-    encryption.passCommand = "cat ${config.sops.secrets.borg_passphrase.path}";
-    environment.BORG_RSH = "ssh -o 'StrictHostKeyChecking=no' -i ${config.sops.secrets.borg_private_key.path}";
-    repo = "borg@alpha.sciyoshi.com:.";
-    compression = "auto,zstd";
-    startAt = "daily";
-    prune.keep = {
-      daily = 7;
-      weekly = 4;
-      monthly = -1;
-    };
-  };
-
   homelab.rustic.backups.vaultwarden = {
     repository = "primary";
     schedule = "hourly";
-    paths = [ snapshot ];
+    paths = [
+      snapshot
+      attachments
+    ];
   };
 
   # Take an online copy including committed WAL changes on every attempt.
@@ -59,6 +48,21 @@ in
         'SELECT 1 FROM users LIMIT 0; SELECT 1 FROM ciphers LIMIT 0; PRAGMA integrity_check;')
       if [ "$result" != ok ]; then
         echo "Vaultwarden SQLite backup failed integrity_check" >&2
+        exit 1
+      fi
+
+      # Freeze the small attachment tree before upload. A concurrent deletion
+      # must fail this run if the SQLite copy still references the file.
+      cd /run/${runtimeDir}
+      cp -R --preserve=timestamps ${lib.escapeShellArg "${dataDir}/attachments"} .
+      missing=$(${sqlite} -batch -bail -readonly db.sqlite3 "
+        SELECT count(*) FROM (
+          SELECT 'attachments/' || cipher_uuid || '/' || id, file_size FROM attachments
+          EXCEPT
+          SELECT name, length(data) FROM fsdir('attachments') WHERE typeof(data) = 'blob'
+        );")
+      if [ "$missing" != 0 ]; then
+        echo "Vaultwarden backup has $missing missing or wrong-sized attachments" >&2
         exit 1
       fi
     '';
