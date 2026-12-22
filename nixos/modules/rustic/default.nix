@@ -29,6 +29,11 @@ let
         type = types.nonEmptyListOf types.externalPath;
         description = "Absolute paths to include together in each snapshot.";
       };
+      globs = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Optional Rustic --glob patterns for files under the source paths.";
+      };
       schedule = mkOption {
         type = types.str;
         description = "systemd calendar expression for this job.";
@@ -38,6 +43,12 @@ let
 
   backupService =
     name: job:
+    let
+      globArgs = lib.concatMap (glob: [
+        "--glob"
+        glob
+      ]) job.globs;
+    in
     lib.nameValuePair "rustic-${name}" {
       description = "Back up ${name} to Rustic repository ${job.repository}";
       startAt = job.schedule;
@@ -70,7 +81,7 @@ let
         done
         exec ${lib.getExe pkgs.rustic} -P ${lib.escapeShellArg "/etc/rustic/${job.repository}"} \
           --cache-dir "$CACHE_DIRECTORY" --no-progress backup \
-          --label ${lib.escapeShellArg name} ${lib.escapeShellArgs job.paths}
+          --label ${lib.escapeShellArg name} ${lib.escapeShellArgs (globArgs ++ job.paths)}
       '';
     };
 in

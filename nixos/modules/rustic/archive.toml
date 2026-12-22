@@ -1,0 +1,26 @@
+# One archive repository. BHS mirrors the metadata for browsing without a thaw.
+[repository]
+repository = "opendal:s3"
+repo-hot = "opendal:s3"
+
+[repository.options-hot]
+bucket = "sciyoshi-rustic-hot"
+region = "bhs"
+endpoint = "https://s3.bhs.io.cloud.ovh.net"
+root = "/archive"
+default_storage_class = "STANDARD"
+
+[repository.options-cold]
+bucket = "sciyoshi-rustic-cold"
+region = "eu-west-par"
+endpoint = "https://s3.eu-west-par.io.cloud.ovh.net"
+root = "/archive"
+default_storage_class = "DEEP_ARCHIVE"
+
+# Manual retention per workload. Use --keep-pack 183d when pruning.
+[forget]
+group-by = "host,label"
+keep-daily = 30
+keep-weekly = 12
+keep-monthly = 24
+keep-yearly = -1

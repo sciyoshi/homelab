@@ -76,6 +76,8 @@ tests:
         values: '0+0x91 5520'
       - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"}'
         values: '0+0x59 3600+0x32'
+      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="immich"}'
+        values: '0+0x59 3600+0x32'
       - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tangled-knot"}'
         values: '0+0x59 3600+0x32'
     alert_rule_test:
@@ -115,10 +117,57 @@ tests:
             exp_annotations:
               summary: No tangled-knot backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
+          - exp_labels: {host: scilo, backup: immich}
+            exp_annotations:
+              summary: No immich backup timestamp
+              description: Check the Rustic timer, backup journals and node exporter textfile collector.
           - exp_labels: {host: scilo, backup: vaultwarden}
             exp_annotations:
               summary: No vaultwarden backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
+
+  - name: Daily Immich media uses its own deadline
+    interval: 1h
+    input_series:
+      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="immich-media"}'
+        values: '0+0x37 136800'
+      - series: 'node_systemd_unit_state{job="node",host="scilo",name="rustic-immich-media.service",state="failed"}'
+        values: '0+0x23 1+0x13 0'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: BackupStale
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: ImmichArchiveFailed
+        exp_alerts:
+          - exp_labels: {job: node, host: scilo, name: rustic-immich-media.service, state: failed}
+            exp_annotations:
+              summary: Immich media backup to OVH failed
+              description: Check the media mount and the rustic-immich and rustic-immich-media journals.
+      - eval_time: 36h
+        alertname: ImmichArchiveStale
+        exp_alerts: []
+      - eval_time: 37h
+        alertname: ImmichArchiveStale
+        exp_alerts:
+          - exp_labels: {host: scilo, backup: immich-media}
+            exp_annotations:
+              summary: No successful Immich media backup to OVH for over 36 hours
+      - eval_time: 38h
+        alertname: ImmichArchiveStale
+        exp_alerts: []
+
+  - name: Missing Immich media timestamp
+    alert_rule_test:
+      - eval_time: 35h
+        alertname: ImmichArchiveMissing
+        exp_alerts: []
+      - eval_time: 36h
+        alertname: ImmichArchiveMissing
+        exp_alerts:
+          - exp_labels: {host: scilo, backup: immich-media}
+            exp_annotations:
+              summary: No Immich media backup timestamp for 36 hours
 
   - name: Separate a single exporter failure from losing both exporters
     interval: 1m

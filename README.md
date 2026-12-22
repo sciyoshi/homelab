@@ -47,7 +47,7 @@ nixos/                     # shared NixOS modules and service configs
   profiles/                # base, desktop and server profiles
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # administration, OpenSSH, development DNS, gaming and Nvidia
-  modules/rustic/          # scheduled backup jobs and shared BHS profile
+  modules/rustic/          # scheduled jobs, BHS primary and BHS/Paris archive
   services/monitoring/     # Prometheus, Alertmanager, Grafana and backup metrics
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
@@ -561,7 +561,7 @@ refreshes `/media/local/backup/vaultwarden`. Older OVH snapshots such as
    [scilo-writer.json](nixos/modules/rustic/scilo-writer.json) in OVH.
    It allows listing both buckets and reading and writing hot `primary/`,
    hot `archive/` and cold `archive/`. It denies object deletion in these
-   prefixes. Overwrites remain possible. No archive backup runs here.
+   prefixes. Overwrites remain possible.
 2. Run `sops edit secrets/scilo-rustic.env` with scilo's
    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and the existing primary
    `RUSTIC_PASSWORD`. Only scilo's native PQ age identity at
@@ -611,6 +611,118 @@ and install the verified database and matching `attachments/` directory under
 `/var/lib/bitwarden_rs/` as `vaultwarden:vaultwarden` with mode `0600` on
 files and `0700` on directories. Keep the old sidecars out of the restored
 directory before restarting Vaultwarden.
+
+### Immich on scilo
+
+The [Immich module](nixos/immich.nix) backs up metadata and media separately.
+Scilo still dumps all PostgreSQL databases to `/media/local/backup/postgresql`
+nightly. The two Borg jobs to Misaki have been retired. Only the Immich
+database goes to OVH from this PostgreSQL instance.
+
+| Label | Schedule on scilo | Contents and destination |
+| --- | --- | --- |
+| `immich` | Hourly at minute 10 | Fresh PostgreSQL 16 dump and `profile/` in BHS Standard `primary/` |
+| `immich-media` | Daily at 03:10 | Original photos and videos in Paris Deep Archive, with Rustic metadata mirrored in BHS Standard under `archive/` |
+
+Every media run requires a successful hot backup first. The metadata job
+creates a private, uncompressed custom dump in `/run/rustic-immich/` and
+reads it through `pg_restore` before upload. Systemd removes it after the
+run. Check free space in `/run` as the database grows. Both jobs check
+the `/media/data` mount and Immich's storage markers.
+
+The media job covers `library/` and `upload/` under `/media/data/immich`,
+including sidecars. Some motion photos have an original `*-MP.mp4` in
+`encoded-video/`. Include those clips and the directory marker. Skip
+generated transcodes, thumbnails and redundant database dumps. Recheck the
+selection against `asset."originalPath"` after storage layout changes or
+adding external libraries. Immich stays online, so files can change during
+the backup. Keep the matching hourly snapshot from just before the media
+run when restoring. A newer dump may refer to uploads absent from the archive.
+
+#### Provision the archive
+
+Scilo uses the same `RUSTIC_PASSWORD` and S3 credentials from
+`secrets/scilo-rustic.env` for both repositories. Keep an offline copy of
+the password. Koi also knows the primary password, so keep its S3 object
+access scoped to `primary/`. The
+[archive profile](nixos/modules/rustic/archive.toml) uses
+`sciyoshi-rustic-hot/archive/` and `sciyoshi-rustic-cold/archive/` together.
+
+From the checkout root on sci, initialize **once**, only after confirming
+both prefixes are empty and reviewing storage charges. Never initialize an
+existing or inaccessible repository. Scheduled jobs cannot initialize it.
+
+```sh
+export archive="$PWD/nixos/modules/rustic/archive"
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$archive" --no-cache init'
+```
+
+After deployment, check the timers on scilo. Starting the media job manually
+also runs the hot backup. The initial upload can take hours.
+
+```sh
+systemctl list-timers 'rustic-immich*'
+sudo systemctl start --no-block rustic-immich-media.service
+sudo journalctl -fu rustic-immich -u rustic-immich-media
+```
+
+#### Verify an Immich restore
+
+On sci, list both histories. The [hot/cold archive](https://rustic.cli.rs/docs/commands/init/cold_storage.html)
+can list snapshots without retrieving the cold media. Keep both buckets.
+
+```sh
+export primary="$PWD/nixos/modules/rustic/primary" archive="$PWD/nixos/modules/rustic/archive"
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$primary" --no-cache snapshots --filter-host scilo --filter-label immich'
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$archive" --no-cache snapshots --filter-host scilo --filter-label immich-media'
+```
+
+Choose the matching hot and archive snapshot IDs, in that order. Request
+retrieval of the required Paris packs in OVH and wait until available
+before restoring the media. Retrieval can incur charges. Use separate
+private destinations and keep production untouched.
+
+```sh
+read -r hot_id media_id
+dest=$(mktemp -d)
+export hot_id media_id dest
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$primary" --no-cache restore --no-ownership "$hot_id" "$dest/hot"'
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$archive" --no-cache restore --no-ownership "$media_id" "$dest/media"'
+```
+
+Use an isolated PostgreSQL 16 instance with the matching extensions,
+including pgvector and VectorChord. Create an empty `immich` database owned
+by the `immich` role. As its database administrator run
+`pg_restore --exit-on-error --dbname=immich "$dest/hot/run/rustic-immich/immich.dump"`.
+Combine the restored `profile/` and media directories from each copy of
+`media/data/immich/`. Preserve the container path `/usr/src/app/upload`.
+Follow [Immich's recovery guide](https://docs.immich.app/administration/backup-and-restore/)
+for storage checks and regeneration. Verify a photo, a motion photo, a video
+and album membership before relying on the archive.
+
+### Archive retention
+
+The [archive profile](nixos/modules/rustic/archive.toml) keeps 30 daily,
+12 weekly, 24 monthly and all yearly snapshots per host and label when
+`forget` runs. Both `forget` and `prune` are manual. Before applying either
+retention policy, check that the hot database snapshots needed to recover
+the retained media are protected. The repositories select snapshots
+independently.
+
+Preview on sci with maintenance credentials. Always pass `--keep-pack 183d`
+when pruning the archive. Rustic 0.12 takes this option on the command line.
+It protects young packs from repacking and removal.
+
+```sh
+archive="$PWD/nixos/modules/rustic/archive"
+rustic -P "$archive" --dry-run forget
+rustic -P "$archive" --dry-run prune --keep-pack 183d
+```
 
 ### Primary retention
 
@@ -1084,10 +1196,11 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   and `journalctl -u comin` on the affected host. The dashboard shows each
   host's last observed commit and status. Short-lived changes between
   scrapes can be missed.
-- Failed database copies and Rustic uploads raise alerts. A missing or
-  stale success timestamp also raises one after 90 minutes per job.
-  Verify OVH data with the [PDS](#verify-a-pds-restore-on-sci) and
-  [Vaultwarden](#verify-a-vaultwarden-restore-on-sci) restore checks.
+- Failed database copies and Rustic uploads raise alerts. Missing or stale
+  success timestamps alert after 90 minutes for hourly jobs and 36 hours
+  for the daily Immich archive. Verify OVH data with the
+  [PDS](#verify-a-pds-restore-on-sci), [Vaultwarden](#verify-a-vaultwarden-restore-on-sci)
+  and [Immich](#verify-an-immich-restore) restore checks.
 - Less than 10% available disk space for 15 minutes alerts on writable
   filesystems. The exporter tracks `/`, `/boot` and mounts directly under
   `/media`, plus sci's separate `/srv/data` disk. The Btrfs root shares

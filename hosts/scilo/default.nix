@@ -114,6 +114,10 @@
     profile = ../../nixos/modules/rustic/primary.toml;
     environmentFile = config.sops.secrets.rustic_primary_env.path;
   };
+  homelab.rustic.repositories.archive = {
+    profile = ../../nixos/modules/rustic/archive.toml;
+    environmentFile = config.sops.secrets.rustic_primary_env.path;
+  };
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";
@@ -304,25 +308,6 @@
         "veto files" = "/._*/.DS_Store/";
         "delete veto files" = "yes";
       };
-    };
-  };
-
-  services.borgbackup.jobs.immich = {
-    paths = "/media/data/immich";
-    encryption.mode = "repokey";
-    encryption.passCommand = "cat ${config.sops.secrets.borg_passphrase.path}";
-    environment.BORG_RSH = "ssh -o 'StrictHostKeyChecking=no' -i ${config.sops.secrets.borg_private_key.path}";
-    repo = "borg@100.119.209.24:.";
-    compression = "auto,zstd";
-    startAt = "*-*-* 00:10:00";
-    exclude = [
-      "encoded-video"
-      "thumbs"
-    ];
-    prune.keep = {
-      daily = 7;
-      weekly = 4;
-      monthly = -1;
     };
   };
 

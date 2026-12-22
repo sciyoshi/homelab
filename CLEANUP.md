@@ -182,8 +182,8 @@ The host supplies the wallpaper directory and model storage root.
 - Extract Podman, databases, Immich, nginx/ACME, Samba, Jellyfin,
   Transmission, Frigate, Zigbee2MQTT and rumqttd. Preserve the existing
   containerized Home Assistant separately from the native deployment on `sci`.
-- Separate Borg client defaults from repository hosting. Keep the PostgreSQL
-  and Immich job schedules, sources, exclusions and destinations intact.
+- Preserve the local PostgreSQL dump and both Immich Rustic jobs. The
+  PostgreSQL and Immich Borg jobs targeting Misaki have been retired.
 - Check mounts, file ownership, database access, container networking,
   proxies, media access and backup jobs. Keep the current UUID-based rollback
   script until a separate boot and recovery review.
