@@ -57,7 +57,10 @@
   services.grafana.settings.server.domain = "grafana.sciyoshi.com";
   homelab.monitoring = {
     tailnetIP = "100.102.219.23";
-    peers = [ "scilo" ];
+    peers = [
+      "scilo"
+      "sci"
+    ];
     emailFrom = config.services.tranquil-pds.settings.email.from_address;
   };
 

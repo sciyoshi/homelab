@@ -664,7 +664,7 @@ home-manager switch --flake ~/.homelab#sciyoshi
 
 ## Deployment and automation
 
-- Comin deploys committed changes on [koi](#comin-on-koi),
+- Comin deploys committed changes on [koi](#comin-on-koi), [sci](#comin-on-sci),
   [scilo](#comin-on-scilo), and
   [fellow-sci](#comin-on-fellow-sci). Check `comin status` on the target and
   suspend Comin before a manual switch.
@@ -962,7 +962,7 @@ up to 30 days of history with a 1 GB retention target. Alertmanager sends
 failures and recoveries to the ACME contact through [Resend SMTP](https://resend.com/docs/send-with-smtp)
 using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
 
-- Comin alerts cover failed evaluations, builds and activations on koi and
+- Comin alerts cover failed evaluations, builds and activations on koi, sci and
   scilo, and GitHub fetch failures lasting 15 minutes. Check `comin status`
   and `journalctl -u comin` on the affected host. The dashboard shows each
   host's last observed commit and status. Short-lived changes between
@@ -973,7 +973,8 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   [restore check](#verify-a-pds-restore-on-sci) to verify data in OVH.
 - Less than 10% available disk space for 15 minutes alerts on writable
   filesystems. The exporter tracks `/`, `/boot` and mounts directly under
-  `/media`. The Btrfs root shares space with `/home`, `/persist` and `/nix`.
+  `/media`, plus sci's separate `/srv/data` disk. The Btrfs root shares
+  space with `/home`, `/persist` and `/nix`.
 - Memory pressure alerts when at least one task stalls on memory for over
   10% of the time, measured over five minutes and sustained for ten minutes.
 - Five minutes without either exporter triggers a host alert. A single
@@ -982,7 +983,7 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
 
 Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
 addresses. Koi's Prometheus, Alertmanager, exporters and Grafana backend
-listen on loopback. Prometheus also scrapes scilo over Tailscale on TCP
+listen on loopback. Prometheus also scrapes sci and scilo over Tailscale on TCP
 4243 (Comin) and 9100 (Node Exporter). The `comin-metrics` and `node-metrics`
 sockets forward tailnet connections to the local exporters. To add another
 NixOS host running Comin, import [exporters.nix](nixos/services/monitoring/exporters.nix),
@@ -1107,9 +1108,27 @@ GitHub poll fetched and evaluated a newer upstream commit; this exposed the
 already-deployed-path behavior above. The local smoke-test commit is saved on
 `comin-smoke-test-2026-11-17` in koi's checkout.
 
+### Comin on sci
+
+Sci follows the [same workflow as scilo](#comin-on-scilo) with `testing-sci`.
+On this desktop `~/.setup` links to `~/.homelab`. Recreate the link after a
+fresh checkout if needed. Keep the checkout trusted. Comin can activate
+commits from it as root without a sudo prompt. Suspend Comin before a
+manual rebuild and resume it afterward.
+
+```sh
+comin status
+comin suspend
+sudo nixos-rebuild switch --flake ~/.homelab#sci
+comin resume
+```
+
+Koi still checks sci while the desktop is asleep. After five minutes
+offline, the host alert can fire even for a planned shutdown.
+
 ### Comin on scilo
 
-Scilo and koi share the [NixOS Comin module](nixos/services/comin.nix).
+Scilo, sci and koi share the [NixOS Comin module](nixos/services/comin.nix).
 Each host sets `services.comin.machineId` to its own `/etc/machine-id`.
 If you replace the machine, check this value before enabling deployments.
 Comin keeps its state in `/var/lib/comin` under `/persist`.

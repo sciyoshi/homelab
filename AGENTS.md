@@ -214,7 +214,7 @@ Standalone Home Manager for Ubuntu/WSL2:
 home-manager switch --flake ~/.homelab#sciyoshi
 ```
 
-Check automated deployments with `comin status` on `koi`, `scilo` or `fellow-sci`.
+Check automated deployments with `comin status` on `koi`, `sci`, `scilo` or `fellow-sci`.
 Other hosts still use manual rebuilds. See README for the Comin workflow.
 
 ## Before Finishing A Change
@@ -245,12 +245,12 @@ wants to eyeball diffs first.
   Its first boot requires the SSH host keys staged under `/persist/etc/ssh`.
   Connect over Tailscale with `ssh sciyoshi@koi` and use passwordless sudo.
   For a fresh install, see README for Tailscale enrollment before closing WAN SSH.
-- Comin runs on koi, scilo and fellow-sci, using default `main` and
+- Comin runs on koi, sci, scilo and fellow-sci, using default `main` and
   `testing-<hostname>` branches on GitHub (300s) and the host's `~/.setup` (5s).
   Eligible local testing commits take precedence over GitHub testing commits and
   must descend from the latest `main` commit. NixOS tests leave the boot default
   unchanged; Darwin tests run full activation. `/var/lib/comin` is persisted on
-  koi and scilo. Both import `nixos/services/comin.nix` and set their own
+  koi, sci and scilo. All three import `nixos/services/comin.nix` and set their own
   `services.comin.machineId`. Comin never updates the editable working tree or flake inputs.
   Suspend Comin before manual deployments; see README for the local workflow.
   Run full-repository checks on the workstation: koi has only 4 GiB RAM.
