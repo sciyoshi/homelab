@@ -811,8 +811,8 @@ If the token is IP-restricted, allow both public addresses listed above.
 
 Caddy redirects HTTP to HTTPS and reloads after renewal. The firewall opens
 TCP 80 and 443 and UDP 443 for HTTP/3. Both `/var/lib/acme` and
-`/var/lib/caddy` survive root rollback. The ACME renewal units and
-`grafana-dns.service` receive the Cloudflare token through systemd credentials.
+`/var/lib/caddy` survive root rollback. Only the ACME renewal units receive
+the Cloudflare token through systemd credentials.
 
 After deployment, check issuance and the renewal timer on Koi.
 
@@ -965,9 +965,10 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
 
 Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
 addresses. Prometheus, Alertmanager, the exporters and Grafana's backend
-listen on loopback. The `grafana-dns` oneshot manages a public, DNS-only
-Cloudflare A record pointing at the Tailscale IP. The name and IP are public.
-Access requires the tailnet. NixOS ACME uses DNS-01 for the certificate.
+listen on loopback. In Cloudflare, maintain the DNS-only A record for
+`grafana.sciyoshi.com` manually. It should point to `100.102.219.23`.
+The name and IP are public. Access requires the tailnet. NixOS ACME
+manages the temporary DNS-01 TXT records for certificate renewal.
 
 After deployment, verify DNS and HTTPS from a tailnet client, then check
 the targets and alerts on Koi.
@@ -977,7 +978,7 @@ getent ahostsv4 grafana.sciyoshi.com
 curl -fsS https://grafana.sciyoshi.com/api/health
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/targets' | jq '.data.activeTargets[] | [.scrapeUrl,.health,.lastError]'
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.alerts'
-ssh sciyoshi@koi 'sudo journalctl -b -u grafana-dns -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
+ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
 ```
 
 To test alerts locally without sending email, run
@@ -988,7 +989,7 @@ on the backup host. Move the monitoring import, Grafana domain, sender and
 scrape configuration to the new host. Set its `homelab.monitoring.tailnetIP`,
 provide the Cloudflare and Resend secrets, and arrange private connectivity
 to the exporters before changing the loopback targets. Keep the monitored
-host's name on each target. Stop the old DNS unit before switching the record.
+host's name on each target. Update the Cloudflare A record to the new Tailscale IP.
 
 ### Comin on koi
 
