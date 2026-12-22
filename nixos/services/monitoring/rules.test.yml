@@ -79,3 +79,84 @@ tests:
             exp_annotations:
               summary: No Tranquil PDS backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
+
+  - name: Separate a single exporter failure from losing both exporters
+    interval: 1m
+    input_series:
+      - series: 'up{job="node",host="scilo",instance="scilo:9100"}'
+        values: '0+0x5 1'
+      - series: 'up{job="comin",host="scilo",instance="scilo:4243"}'
+        values: '0+0x5 1'
+      - series: 'up{job="node",host="koi",instance="127.0.0.1:9100"}'
+        values: '0+0x5 1'
+      - series: 'up{job="comin",host="koi",instance="127.0.0.1:4243"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: HostUnreachable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HostUnreachable
+        exp_alerts:
+          - exp_labels: {host: scilo}
+            exp_annotations:
+              summary: No host metrics from scilo
+              description: Check host connectivity and both exporters.
+      - eval_time: 5m
+        alertname: ScrapeFailed
+        exp_alerts:
+          - exp_labels: {job: node, host: koi, instance: "127.0.0.1:9100"}
+            exp_annotations:
+              summary: Prometheus cannot scrape node on 127.0.0.1:9100
+      - eval_time: 6m
+        alertname: HostUnreachable
+        exp_alerts: []
+
+  - name: Disk space threshold excludes read-only mounts and clears at 10 percent
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",host="scilo",mountpoint="/media/data"}'
+        values: '9+0x15 10'
+      - series: 'node_filesystem_size_bytes{job="node",host="scilo",mountpoint="/media/data"}'
+        values: '100+0x16'
+      - series: 'node_filesystem_readonly{job="node",host="scilo",mountpoint="/media/data"}'
+        values: '0+0x16'
+      - series: 'node_filesystem_avail_bytes{job="node",host="koi",mountpoint="/boot"}'
+        values: '1+0x16'
+      - series: 'node_filesystem_size_bytes{job="node",host="koi",mountpoint="/boot"}'
+        values: '100+0x16'
+      - series: 'node_filesystem_readonly{job="node",host="koi",mountpoint="/boot"}'
+        values: '1+0x16'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: DiskSpaceLow
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: {job: node, host: scilo, mountpoint: /media/data}
+            exp_annotations:
+              summary: Less than 10% free on scilo /media/data
+      - eval_time: 16m
+        alertname: DiskSpaceLow
+        exp_alerts: []
+
+  - name: Sustained memory stalls fire and recover
+    interval: 1m
+    input_series:
+      - series: 'node_pressure_memory_waiting_seconds_total{job="node",host="koi"}'
+        values: '0+12x12 144+0x5'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: MemoryPressureHigh
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: MemoryPressureHigh
+        exp_alerts:
+          - exp_labels: {job: node, host: koi}
+            exp_annotations:
+              summary: Sustained memory pressure on koi
+              description: Tasks spent over 10% of wall time stalled on memory for 10 minutes.
+      - eval_time: 17m
+        alertname: MemoryPressureHigh
+        exp_alerts: []

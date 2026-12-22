@@ -9,6 +9,7 @@
     ./hardware.nix
     ../../nixos/profiles/server.nix
     ../../nixos/services/comin.nix
+    ../../nixos/services/monitoring/exporters.nix
     ../../nixos/tailscale.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
@@ -93,7 +94,7 @@
 
   services.comin.machineId = "a7619247e32e4b82adaed24e0dfbd57e";
 
-  homelab.comin.metricsTailnetIP = "100.114.10.116";
+  homelab.monitoring.exporterIP = "100.114.10.116";
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";

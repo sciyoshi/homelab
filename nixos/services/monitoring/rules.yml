@@ -42,11 +42,34 @@ groups:
           summary: No Tranquil PDS backup timestamp
           description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
-      - alert: ScrapeFailed
-        expr: up == 0
+      - alert: HostUnreachable
+        expr: max by (host) (up{job=~"node|comin",host!=""}) == 0
         for: 5m
         annotations:
-          summary: 'Prometheus cannot scrape {{ $labels.job }}'
+          summary: 'No host metrics from {{ $labels.host }}'
+          description: Check host connectivity and both exporters.
+
+      - alert: ScrapeFailed
+        # Report individual failures only while another exporter is reachable.
+        expr: (up == 0) unless on (host) (max by (host) (up{job=~"node|comin",host!=""}) == 0)
+        for: 5m
+        annotations:
+          summary: 'Prometheus cannot scrape {{ $labels.job }} on {{ $labels.instance }}'
+
+      - alert: DiskSpaceLow
+        expr: |
+          (node_filesystem_avail_bytes{job="node"} / node_filesystem_size_bytes{job="node"} < 0.10)
+            and (node_filesystem_readonly{job="node"} == 0)
+        for: 15m
+        annotations:
+          summary: 'Less than 10% free on {{ $labels.host }} {{ $labels.mountpoint }}'
+
+      - alert: MemoryPressureHigh
+        expr: rate(node_pressure_memory_waiting_seconds_total{job="node"}[5m]) > 0.10
+        for: 10m
+        annotations:
+          summary: 'Sustained memory pressure on {{ $labels.host }}'
+          description: Tasks spent over 10% of wall time stalled on memory for 10 minutes.
 
       - alert: BackupCollectorFailed
         expr: node_scrape_collector_success{collector=~"systemd|textfile"} == 0 or node_textfile_scrape_error == 1

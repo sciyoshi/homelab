@@ -8,10 +8,29 @@ let
   inherit (config.services) grafana prometheus;
   loopback = "127.0.0.1";
   target = port: { targets = [ "${loopback}:${toString port}" ]; };
-  localTarget = port: (target port) // { labels.host = config.networking.hostName; };
-  cominPort = config.services.comin.exporter.port;
+  scrape = job_name: port: {
+    inherit job_name;
+    static_configs = [
+      ((target port) // { labels.host = config.networking.hostName; })
+    ]
+    ++ map (host: {
+      targets = [ "${host}:${toString port}" ];
+      labels.host = host;
+    }) config.homelab.monitoring.peers;
+  };
   dashboard = import ./dashboard.nix;
-  dashboards = pkgs.writeTextDir "dashboard.json" (builtins.toJSON dashboard);
+  hosts = import ./hosts.nix;
+  dashboards = pkgs.linkFarm "grafana-dashboards" (
+    map
+      (d: {
+        name = "${d.uid}.json";
+        path = pkgs.writeText "${d.uid}.json" (builtins.toJSON d);
+      })
+      [
+        dashboard
+        hosts
+      ]
+  );
 in
 {
   imports = [ ./https.nix ];
@@ -21,10 +40,10 @@ in
     description = "Verified Resend sender address for Alertmanager.";
   };
 
-  options.homelab.monitoring.cominPeers = lib.mkOption {
+  options.homelab.monitoring.peers = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
-    description = "Additional Tailscale hostnames serving metrics on the shared Comin port.";
+    description = "Additional Tailscale hostnames serving Comin and Node Exporter metrics.";
   };
 
   config = {
@@ -46,20 +65,8 @@ in
           job_name = "alertmanager";
           static_configs = [ (target prometheus.alertmanager.port) ];
         }
-        {
-          job_name = "comin";
-          static_configs = [
-            (localTarget cominPort)
-          ]
-          ++ map (host: {
-            targets = [ "${host}:${toString cominPort}" ];
-            labels.host = host;
-          }) config.homelab.monitoring.cominPeers;
-        }
-        {
-          job_name = "node";
-          static_configs = [ (localTarget prometheus.exporters.node.port) ];
-        }
+        (scrape "comin" config.services.comin.exporter.port)
+        (scrape "node" prometheus.exporters.node.port)
       ];
 
       ruleFiles = [ ./rules.yml ];
@@ -98,7 +105,7 @@ in
                     <h3>{{ .Status | toUpper }} · {{ .Annotations.summary }}</h3>
                     {{ with .Annotations.description }}<p>{{ . }}</p>{{ end }}
                     {{ end }}
-                    <a href="${grafana.settings.server.root_url}d/${dashboard.uid}">Open dashboard in Grafana</a>
+                    <a href="${grafana.settings.server.root_url}d/${dashboard.uid}">Deployments and backups</a> · <a href="${grafana.settings.server.root_url}d/${hosts.uid}?var-host={{ .CommonLabels.host }}">Host overview</a>
                   '';
                 }
               ];
@@ -137,7 +144,7 @@ in
           admin_password = "$__file{${grafana.dataDir}/admin-password}";
         };
         analytics.reporting_enabled = false;
-        dashboards.default_home_dashboard_path = "${dashboards}/dashboard.json";
+        dashboards.default_home_dashboard_path = "${dashboards}/${dashboard.uid}.json";
       };
       provision = {
         enable = true;

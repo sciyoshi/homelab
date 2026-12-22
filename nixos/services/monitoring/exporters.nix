@@ -1,40 +1,57 @@
-# Import on the machine running the backup, independently of Prometheus.
 { config, lib, ... }:
 let
-  metricsDir = "/var/lib/rustic-metrics";
+  inherit (config.homelab.monitoring) exporterIP;
+  node = config.services.prometheus.exporters.node;
+  comin = config.services.comin.exporter;
+  ports = {
+    comin-metrics = comin.port;
+    node-metrics = node.port;
+  };
 in
 {
-  services.prometheus.exporters.node = {
-    enable = true;
-    listenAddress = "127.0.0.1";
-    enabledCollectors = [
-      "systemd"
-      "textfile"
-    ];
-    extraFlags = [
-      "--collector.disable-defaults"
-      "--collector.systemd.unit-include=^(rustic|postgresqlBackup)-tranquil-pds[.]service$"
-      "--collector.textfile.directory=${metricsDir}"
-    ];
+  options.homelab.monitoring.exporterIP = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    description = "Tailscale IPv4 address for the Comin and Node Exporter listeners.";
   };
 
-  # Only publish a timestamp after Rustic exits successfully. The oneshot's
-  # strict filesystem protection and umask also apply to ExecStartPost.
-  systemd.services.rustic-tranquil-pds = {
-    serviceConfig.StateDirectory = "rustic-metrics";
-    postStart = ''
-      file=${metricsDir}/tranquil-pds.prom
-      cat > "$file.tmp" <<EOF
-      # HELP rustic_last_success_timestamp_seconds Unix timestamp of the last successful Rustic backup.
-      # TYPE rustic_last_success_timestamp_seconds gauge
-      rustic_last_success_timestamp_seconds{backup="tranquil-pds"} $(date +%s)
-      EOF
-      chmod 0644 "$file.tmp"
-      mv "$file.tmp" "$file"
-    '';
-  };
-
-  environment.persistence = lib.mkIf (config.fileSystems ? "/persist") {
-    "/persist".directories = [ metricsDir ];
-  };
+  config = lib.mkMerge [
+    {
+      services.prometheus.exporters.node = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        enabledCollectors = [
+          "cpu"
+          "diskstats"
+          "filesystem"
+          "loadavg"
+          "meminfo"
+          "netdev"
+          "pressure"
+          "stat"
+        ];
+        extraFlags = [
+          "--collector.disable-defaults"
+          # Root covers /home, /nix and /persist on the same Btrfs filesystem.
+          "--collector.filesystem.mount-points-include=^/($|boot$|media/[^/]+$)"
+          "--collector.netdev.device-exclude=^(lo|veth.*|podman.*|br-.*|docker.*)$"
+        ];
+      };
+    }
+    (lib.mkIf (exporterIP != null) {
+      # Exporters can start on loopback before tailscale0 has its address.
+      systemd.sockets = lib.mapAttrs (_: port: {
+        wantedBy = [ "sockets.target" ];
+        listenStreams = [ "${exporterIP}:${toString port}" ];
+        socketConfig.FreeBind = true;
+      }) ports;
+      systemd.services = lib.mapAttrs (_: port: {
+        serviceConfig = {
+          DynamicUser = true;
+          ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${toString port}";
+        };
+      }) ports;
+      networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.attrValues ports;
+    })
+  ];
 }

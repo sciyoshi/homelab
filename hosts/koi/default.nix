@@ -17,6 +17,7 @@
     ../../nixos/modules/rustic
     ../../nixos/services/tranquil-pds.nix
     ../../nixos/services/monitoring/exporters.nix
+    ../../nixos/services/monitoring/backup.nix
     ../../nixos/services/monitoring
   ];
 
@@ -56,7 +57,7 @@
   services.grafana.settings.server.domain = "grafana.sciyoshi.com";
   homelab.monitoring = {
     tailnetIP = "100.102.219.23";
-    cominPeers = [ "scilo" ];
+    peers = [ "scilo" ];
     emailFrom = config.services.tranquil-pds.settings.email.from_address;
   };
 

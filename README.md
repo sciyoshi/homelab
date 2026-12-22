@@ -952,8 +952,12 @@ the password and its encryption key on first start. Both persist across reboots.
 ssh sciyoshi@koi sudo cat /var/lib/grafana/admin-password
 ```
 
-The [monitoring module](nixos/services/monitoring) provisions the dashboard
-and Prometheus data source. Prometheus scrapes every 30 seconds and retains
+The [monitoring module](nixos/services/monitoring) provisions the
+[deployment and backup dashboard](https://grafana.sciyoshi.com/d/deployments-backups),
+[Host Overview](https://grafana.sciyoshi.com/d/host-overview) and the Prometheus
+data source. Select a host in Host Overview for CPU, load, memory, swap,
+pressure, disk space, disk I/O and traffic by interface.
+Prometheus scrapes every 30 seconds and retains
 up to 30 days of history with a 1 GB retention target. Alertmanager sends
 failures and recoveries to the ACME contact through [Resend SMTP](https://resend.com/docs/send-with-smtp)
 using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
@@ -967,16 +971,23 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   stale success timestamp also raises one after 90 minutes. The timestamp
   tracks successful completion of the hourly job. Use the
   [restore check](#verify-a-pds-restore-on-sci) to verify data in OVH.
-- Missing scrape targets and collector errors alert after five minutes.
-  This setup cannot send email while Koi or its notification path is down.
+- Less than 10% available disk space for 15 minutes alerts on writable
+  filesystems. The exporter tracks `/`, `/boot` and mounts directly under
+  `/media`. The Btrfs root shares space with `/home`, `/persist` and `/nix`.
+- Memory pressure alerts when at least one task stalls on memory for over
+  10% of the time, measured over five minutes and sustained for ten minutes.
+- Five minutes without either exporter triggers a host alert. A single
+  failed scrape target or a failed backup collector alerts separately.
+  This setup cannot send email while koi or its notification path is down.
 
 Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
 addresses. Koi's Prometheus, Alertmanager, exporters and Grafana backend
-listen on loopback. Prometheus also scrapes `http://scilo:4243/metrics`
-over Tailscale. Scilo's `comin-metrics.socket` forwards connections from
-the tailnet to the local Comin exporter. To add another NixOS host, set
-`homelab.comin.metricsTailnetIP` to its Tailscale IPv4 address and add its
-MagicDNS name to `homelab.monitoring.cominPeers` on koi.
+listen on loopback. Prometheus also scrapes scilo over Tailscale on TCP
+4243 (Comin) and 9100 (Node Exporter). The `comin-metrics` and `node-metrics`
+sockets forward tailnet connections to the local exporters. To add another
+NixOS host running Comin, import [exporters.nix](nixos/services/monitoring/exporters.nix),
+set `homelab.monitoring.exporterIP` to its Tailscale IPv4 address and add its
+MagicDNS name to `homelab.monitoring.peers` on koi.
 
 In Cloudflare, maintain the DNS-only A record for
 `grafana.sciyoshi.com` manually. It should point to `100.102.219.23`.
@@ -990,6 +1001,7 @@ the targets and alerts on Koi.
 getent ahostsv4 grafana.sciyoshi.com
 curl -fsS https://grafana.sciyoshi.com/api/health
 curl -fsS http://scilo:4243/metrics | grep '^comin_deployment_info'
+curl -fsS http://scilo:9100/metrics | grep '^node_load1 '
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/targets' | jq '.data.activeTargets[] | [.scrapeUrl,.health,.lastError]'
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.alerts'
 ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
@@ -998,8 +1010,8 @@ ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u
 To test alerts locally without sending email, run
 `nix shell .#nixosConfigurations.koi.pkgs.prometheus.cli -c promtool test rules nixos/services/monitoring/rules.test.yml`.
 
-When moving the stack, keep [exporters.nix](nixos/services/monitoring/exporters.nix)
-on the backup host. Move the monitoring import, Grafana domain, sender and
+When moving the stack, keep [backup.nix](nixos/services/monitoring/backup.nix)
+and the exporters on the backup host. Move the monitoring import, Grafana domain, sender and
 scrape configuration to the new host. Set its `homelab.monitoring.tailnetIP`,
 provide the Cloudflare and Resend secrets, and arrange private connectivity
 to the exporters before changing the loopback targets. Keep the monitored

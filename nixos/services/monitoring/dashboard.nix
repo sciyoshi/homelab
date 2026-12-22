@@ -56,6 +56,13 @@ in
 {
   uid = "deployments-backups";
   title = "Comin and OVH backups";
+  links = [
+    {
+      title = "Host Overview";
+      type = "link";
+      url = "/d/host-overview";
+    }
+  ];
   schemaVersion = 39;
   refresh = "30s";
   time = {
