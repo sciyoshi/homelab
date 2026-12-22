@@ -7,8 +7,9 @@
     ./modules/openssh.nix
     ./users.nix
     ./borgbackup.nix
-    ./secrets.nix
   ];
+
+  sops.defaultSopsFile = ../secrets.yaml;
 
   boot.tmp.cleanOnBoot = true;
   boot.kernel.sysctl = {
@@ -42,6 +43,7 @@
   networking.firewall.allowPing = true;
   networking.firewall.checkReversePath = "loose";
 
+  sops.secrets.tailscale_key = { };
   services.tailscale = {
     enable = true;
     authKeyFile = config.sops.secrets.tailscale_key.path;
@@ -84,6 +86,8 @@
     };
   };
 
+  sops.secrets.k3s_token = { };
+  sops.secrets.k3s_vpn_auth = { };
   services.k3s = {
     enable = true;
     role = "agent";

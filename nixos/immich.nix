@@ -14,6 +14,10 @@ let
   };
 in
 {
+  sops.templates.immich_env.content = ''
+    REDIS_PASSWORD=${config.sops.placeholder.redis_password}
+  '';
+
   # Keep the nightly local dump of all databases independent.
   homelab.rustic.backups.immich = {
     repository = "primary";

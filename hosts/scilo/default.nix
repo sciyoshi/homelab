@@ -15,7 +15,6 @@
     ../../nixos/services/vaultwarden.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
-    ../../nixos/secrets.nix
     ../../nixos/frigate.nix
     ../../nixos/homeassistant.nix
     ../../nixos/rumqttd.nix
@@ -97,6 +96,7 @@
   homelab.monitoring.exporterIP = "100.114.10.116";
 
   # The shared secrets.yaml still needs the Ed25519 host key.
+  sops.defaultSopsFile = ../../secrets.yaml;
   sops.age = {
     keyFile = "/persist/var/lib/sops-nix/key.txt";
     generateKey = true;
@@ -130,6 +130,7 @@
 
   systemd.services.NetworkManager-wait-online.enable = lib.mkForce false;
 
+  sops.secrets.tailscale_key = { };
   services.tailscale = {
     enable = true;
     authKeyFile = config.sops.secrets.tailscale_key.path;
@@ -266,11 +267,12 @@
   # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
   system.stateVersion = "23.11"; # Did you read the comment?
 
+  sops.secrets.acme_credentials = { };
   security.acme.acceptTerms = true;
   security.acme.defaults = {
     email = "samuel@cormier-iijima.com";
     dnsProvider = "cloudflare";
-    environmentFile = "${config.sops.secrets.acme_credentials.path}";
+    environmentFile = config.sops.secrets.acme_credentials.path;
   };
   # The tailnet resolver returns NXDOMAIN for this public DNS challenge.
   security.acme.certs."vaultwarden.sciyoshi.com".dnsResolver = "1.1.1.1:53";
@@ -328,11 +330,4 @@
     group = "media";
   };
 
-  # services.k3s = {
-  #   enable = true;
-  #   role = "server";
-  #   tokenFile = config.sops.secrets.k3s_token.path;
-  #   environmentFile = pkgs.writeText "k3s.env" "PATH=${pkgs.tailscale}/bin:/bin";
-  #   extraFlags = "--vpn-auth-file=${config.sops.secrets.k3s_vpn_auth.path}";
-  # };
 }
