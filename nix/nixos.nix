@@ -13,7 +13,13 @@ let
       }
       // extraSpecialArgs;
       modules = [
-        { nixpkgs.hostPlatform = system; }
+        (
+          { pkgs, ... }:
+          {
+            nixpkgs.hostPlatform = system;
+            nix.package = pkgs.nixVersions.latest;
+          }
+        )
         home.nixosModule
         inputs.sops-nix.nixosModules.sops
         inputs.impermanence.nixosModules.impermanence
