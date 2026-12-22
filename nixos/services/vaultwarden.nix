@@ -5,7 +5,7 @@
   ...
 }:
 let
-  dataDir = config.systemd.services.backup-vaultwarden.environment.DATA_FOLDER;
+  dataDir = "/var/lib/${config.systemd.services.vaultwarden.serviceConfig.StateDirectory}";
   database = "${dataDir}/db.sqlite3";
   runtimeDir = "rustic-vaultwarden";
   snapshot = "/run/${runtimeDir}/db.sqlite3";
@@ -16,7 +16,6 @@ in
   services.vaultwarden = {
     enable = true;
     config.rocketPort = 19317;
-    backupDir = "/media/local/backup/vaultwarden";
   };
 
   environment.persistence."/persist".directories = [ dataDir ];
@@ -31,7 +30,6 @@ in
   };
 
   # Take an online copy including committed WAL changes on every attempt.
-  # The nightly local backup also copies files and can contain an older DB.
   systemd.services.rustic-vaultwarden = {
     unitConfig.RequiresMountsFor = [ dataDir ];
     serviceConfig = {

@@ -52,7 +52,7 @@ nixos/                     # shared NixOS modules and service configs
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
-  services/vaultwarden.nix # Vaultwarden on scilo, local and off-site backups
+  services/vaultwarden.nix # Vaultwarden on scilo and hourly Rustic backups
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -552,8 +552,9 @@ deletion raced the copy. The root-only staging directory under
 `/run/rustic-vaultwarden/` disappears when the job finishes. Revisit its
 tmpfs space requirements if attachments grow substantially.
 
-Keep the separate local backup in `/media/local/backup/vaultwarden` for
-Sends and RSA keys. Older OVH snapshots such as `ffe71b07` cover only the database.
+Rustic excludes Send files and RSA keys. The retired local job no longer
+refreshes `/media/local/backup/vaultwarden`. Older OVH snapshots such as
+`ffe71b07` cover only the database.
 
 1. Review any existing policy for `rustic-scilo` before importing
    [scilo-writer.json](nixos/modules/rustic/scilo-writer.json) in OVH.
