@@ -48,6 +48,7 @@ nixos/                     # shared NixOS modules and service configs
   desktop/                 # applications, audio, fonts, networking and session
   modules/                 # administration, OpenSSH, development DNS, gaming and Nvidia
   modules/rustic/          # scheduled backup jobs and shared BHS profile
+  services/monitoring/     # Prometheus, Alertmanager, Grafana and backup metrics
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
@@ -810,8 +811,8 @@ If the token is IP-restricted, allow both public addresses listed above.
 
 Caddy redirects HTTP to HTTPS and reloads after renewal. The firewall opens
 TCP 80 and 443 and UDP 443 for HTTP/3. Both `/var/lib/acme` and
-`/var/lib/caddy` survive root rollback. Only the ACME renewal unit receives
-the Cloudflare credential.
+`/var/lib/caddy` survive root rollback. The ACME renewal units and
+`grafana-dns.service` receive the Cloudflare token through systemd credentials.
 
 After deployment, check issuance and the renewal timer on Koi.
 
@@ -934,6 +935,60 @@ markers in `/persist`, `/home`, `/nix`, and `/root` survived; machine ID and SSH
 host identity were unchanged. IPv4/IPv6 Internet connectivity and passwordless
 sudo were verified, with no failed services. The original installation checkout
 is retained at `/home/sciyoshi/.homelab`; use `~/.setup` for the Comin workflow below.
+
+### Monitoring on koi
+
+Open [Grafana](https://grafana.sciyoshi.com) from the tailnet. Sign in as
+`admin` with the initial password from the following command. Grafana generates
+the password and its encryption key on first start. Both persist across reboots.
+
+```sh
+ssh sciyoshi@koi sudo cat /var/lib/grafana/admin-password
+```
+
+The [monitoring module](nixos/services/monitoring) provisions the dashboard
+and Prometheus data source. Prometheus scrapes every 30 seconds and retains
+up to 30 days of history with a 1 GB retention target. Alertmanager sends
+failures and recoveries to the ACME contact through [Resend SMTP](https://resend.com/docs/send-with-smtp)
+using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
+
+- Comin alerts cover failed evaluations, builds and activations, and GitHub
+  fetch failures lasting 15 minutes. Check `comin status` and
+  `journalctl -u comin`. The dashboard shows the last observed commit and
+  status. Short-lived changes between scrapes can be missed.
+- A failed PostgreSQL dump or Rustic upload raises an alert. A missing or
+  stale success timestamp also raises one after 90 minutes. The timestamp
+  tracks successful completion of the hourly job. Use the
+  [restore check](#verify-a-pds-restore-on-sci) to verify data in OVH.
+- Missing scrape targets and collector errors alert after five minutes.
+  This setup cannot send email while Koi or its notification path is down.
+
+Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
+addresses. Prometheus, Alertmanager, the exporters and Grafana's backend
+listen on loopback. The `grafana-dns` oneshot manages a public, DNS-only
+Cloudflare A record pointing at the Tailscale IP. The name and IP are public.
+Access requires the tailnet. NixOS ACME uses DNS-01 for the certificate.
+
+After deployment, verify DNS and HTTPS from a tailnet client, then check
+the targets and alerts on Koi.
+
+```sh
+getent ahostsv4 grafana.sciyoshi.com
+curl -fsS https://grafana.sciyoshi.com/api/health
+ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/targets' | jq '.data.activeTargets[] | [.scrapeUrl,.health,.lastError]'
+ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.alerts'
+ssh sciyoshi@koi 'sudo journalctl -b -u grafana-dns -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
+```
+
+To test alerts locally without sending email, run
+`nix shell .#nixosConfigurations.koi.pkgs.prometheus.cli -c promtool test rules nixos/services/monitoring/rules.test.yml`.
+
+When moving the stack, keep [exporters.nix](nixos/services/monitoring/exporters.nix)
+on the backup host. Move the monitoring import, Grafana domain, sender and
+scrape configuration to the new host. Set its `homelab.monitoring.tailnetIP`,
+provide the Cloudflare and Resend secrets, and arrange private connectivity
+to the exporters before changing the loopback targets. Keep the monitored
+host's name on each target. Stop the old DNS unit before switching the record.
 
 ### Comin on koi
 

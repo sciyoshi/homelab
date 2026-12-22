@@ -1,0 +1,60 @@
+groups:
+  - name: deployments-and-backups
+    rules:
+      - alert: CominActivationFailed
+        # Comin restores deployment_info on restart but resets the failure gauge.
+        expr: comin_deployment_info{job="comin",status="failed"} == 1
+        annotations:
+          summary: 'Comin failed to activate {{ $labels.commit_id }}'
+          description: Run comin status and journalctl -u comin.
+
+      - alert: CominEvaluationFailed
+        expr: comin_last_eval_failed{job="comin"} == 1
+        annotations:
+          summary: Comin evaluation failed
+
+      - alert: CominBuildFailed
+        expr: comin_last_build_failed{job="comin"} == 1
+        annotations:
+          summary: Comin build failed
+
+      - alert: CominFetchFailed
+        expr: comin_last_fetch_failed{job="comin",remote_name="origin"} == 1
+        for: 15m
+        annotations:
+          summary: Comin cannot fetch the GitHub repository
+
+      - alert: BackupFailed
+        expr: node_systemd_unit_state{job="node",name=~"(postgresqlBackup|rustic)-tranquil-pds[.]service",state="failed"} == 1
+        annotations:
+          summary: 'Hourly OVH backup failed in {{ $labels.name }}'
+          description: Check the PostgreSQL dump and Rustic journals before retrying rustic-tranquil-pds.service.
+
+      - alert: BackupStale
+        expr: time() - rustic_last_success_timestamp_seconds{backup="tranquil-pds"} > 90 * 60
+        annotations:
+          summary: No successful Tranquil PDS backup to OVH for over 90 minutes
+
+      - alert: BackupTimestampMissing
+        expr: absent(rustic_last_success_timestamp_seconds{backup="tranquil-pds"})
+        for: 90m
+        annotations:
+          summary: No Tranquil PDS backup timestamp
+          description: Check the Rustic timer, backup journals and node exporter textfile collector.
+
+      - alert: ScrapeFailed
+        expr: up == 0
+        for: 5m
+        annotations:
+          summary: 'Prometheus cannot scrape {{ $labels.job }}'
+
+      - alert: BackupCollectorFailed
+        expr: node_scrape_collector_success{collector=~"systemd|textfile"} == 0 or node_textfile_scrape_error == 1
+        for: 5m
+        annotations:
+          summary: Node exporter cannot collect backup metrics
+
+      - alert: EmailDeliveryFailed
+        expr: increase(alertmanager_notifications_failed_total{integration="email"}[15m]) > 0
+        annotations:
+          summary: Alertmanager failed to send email

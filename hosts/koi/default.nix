@@ -17,6 +17,8 @@
     ../../nixos/users.nix
     ../../nixos/modules/rustic
     ../../nixos/services/tranquil-pds.nix
+    ../../nixos/services/monitoring/exporters.nix
+    ../../nixos/services/monitoring
   ];
 
   networking.hostName = "koi";
@@ -46,6 +48,32 @@
     # Public recovery key for new did:plc accounts. Keep the private key offline.
     secrets.plc_rotation_key = "did:key:zDnaeSwDb4HpLKveBwuHc3Kcbb2Gddy9aH4iGjYnw38hqjFY1";
   };
+
+  # Keep the public PDS and tailnet-only Grafana on separate HTTPS sockets.
+  services.caddy.virtualHosts."pds.sciyoshi.com".listenAddresses = [
+    "149.56.135.22"
+    "[2607:5300:205:200::b755]"
+  ];
+  services.grafana.settings.server.domain = "grafana.sciyoshi.com";
+  homelab.monitoring = {
+    tailnetIP = "100.102.219.23";
+    emailFrom = config.services.tranquil-pds.settings.email.from_address;
+  };
+  services.prometheus.scrapeConfigs =
+    lib.mapAttrsToList
+      (job_name: port: {
+        inherit job_name;
+        static_configs = [
+          {
+            targets = [ "127.0.0.1:${toString port}" ];
+            labels.host = config.networking.hostName;
+          }
+        ];
+      })
+      {
+        comin = config.services.comin.exporter.port;
+        node = config.services.prometheus.exporters.node.port;
+      };
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];
