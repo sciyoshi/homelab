@@ -14,10 +14,6 @@
   };
 
   config = {
-    nixpkgs.overlays = [
-      (import ../../../overlays/home-assistant-yalexs.nix)
-    ];
-
     services.home-assistant = {
       enable = true;
       # Add integrations configured through the UI here so Nix installs their dependencies.

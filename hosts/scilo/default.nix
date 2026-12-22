@@ -21,7 +21,6 @@
 
   nixpkgs.overlays = [
     (import ../../overlays/filebot)
-    (import ../../overlays/rumqttd.nix)
   ];
 
   console = {
