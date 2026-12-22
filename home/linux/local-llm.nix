@@ -5,12 +5,14 @@
   ...
 }:
 let
-  llamaCpp = pkgs.llama-cpp.override { cudaSupport = true; };
+  llamaCpp = pkgs.llama-cpp;
   # Keep weights on the data drive and out of the Nix store.
   dataRoot = toString config.homelab.localLLM.dataRoot;
   modelsDir = config.home.sessionVariables.GGUF_MODELS_DIR;
   dataRootMessage = lib.escape [ "\\" "\"" "$" "`" ] dataRoot;
-  glimmerModel = "${modelsDir}/unsloth/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf";
+  glimmerDir = "${modelsDir}/unsloth/Muse-Glimmer-1.5-30B-GGUF";
+  glimmerModel = "${glimmerDir}/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf";
+  glimmerProjector = "${glimmerDir}/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf";
   glimmerPort = 9931;
   glimmerContext = 32768;
 in
@@ -33,7 +35,10 @@ in
           {
             id = "glimmer";
             name = "Muse Glimmer 1.5 30B";
-            input = [ "text" ];
+            input = [
+              "text"
+              "image"
+            ];
             contextWindow = glimmerContext;
             maxTokens = 8192;
             compat = {
@@ -54,11 +59,19 @@ in
         name = "glimmer";
         text = ''
           model=${lib.escapeShellArg glimmerModel}
+          projector=${lib.escapeShellArg glimmerProjector}
           if [[ ! -r "$model" ]]; then
             echo "Cannot read $model. Check ${dataRootMessage} and the GGUF download." >&2
             exit 1
           fi
-          args=(--offline -m "$model" -ngl all -fa on --reasoning-effort low)
+          # Let llama.cpp fit layers to free VRAM, leaving room for the desktop.
+          args=(--offline -m "$model" --fit-target 1024 -fa on --reasoning-effort low)
+          # Keep the vision encoder in system memory on the 16 GiB 4080.
+          if [[ -r "$projector" ]]; then
+            args+=(--mmproj "$projector" --no-mmproj-offload)
+          else
+            echo "Text only. Cannot read $projector." >&2
+          fi
           if [[ ''${1:-} == serve ]]; then
             shift
             # Pi reserves 16K tokens for compaction. Quantize the KV cache to fit 32K.

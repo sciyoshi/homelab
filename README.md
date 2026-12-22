@@ -103,8 +103,28 @@ Run `glimmer` for an offline chat with Muse Glimmer 1.5 30B on the RTX 4080.
 It starts with an 8K context and low reasoning effort. Use `/exit` to release
 the GPU, or `nvtop` in another terminal to watch memory use.
 
+To describe a screenshot in one turn, run
+
+```sh
+glimmer --image /path/to/screenshot.png -p "Describe this screenshot." --single-turn
+```
+
+Both the CLI and server run the Glimmer 1.5 Q8 vision projector on the CPU.
+llama.cpp fits the language model to available VRAM with a 1 GiB target
+margin and runs any remaining layers on the CPU. If the projector is missing,
+`glimmer` warns and starts in text-only mode. To restore vision, download
+the projector alongside the model on the mounted data drive.
+
+```sh
+repo=unsloth/Muse-Glimmer-1.5-30B-GGUF
+mountpoint -q /srv/data && hf download "$repo" mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf \
+  --local-dir "${GGUF_MODELS_DIR:?}/$repo" \
+  --revision 3fd47b689ebdc2e160b537717cae869a85e1811a
+```
+
 For Pi, close the standalone chat first. Start `glimmer serve` in one terminal,
 then run `pi --model local/glimmer` in the project directory in another.
+To attach an image, run `pi --model local/glimmer -p @/path/to/screenshot.png "Describe this screenshot."`.
 The server listens on `127.0.0.1:9931` and uses a 32K context with an 8-bit
 KV cache. Stop it with Ctrl+C when finished to free VRAM. Nothing starts
 at login. Home Manager declares the local provider in

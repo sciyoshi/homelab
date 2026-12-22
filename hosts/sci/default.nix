@@ -14,6 +14,7 @@
   ];
 
   networking.hostName = "sci";
+  nixpkgs.overlays = [ (import ../../overlays/llama-cpp.nix) ];
   system.stateVersion = "25.05";
 
   services.comin.machineId = "ccbcd2fb926b492494aa84e465aa92b8";
