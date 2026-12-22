@@ -10,6 +10,9 @@
     ../../nixos/profiles/server.nix
     ../../nixos/services/comin.nix
     ../../nixos/services/monitoring/exporters.nix
+    ../../nixos/services/monitoring/backup.nix
+    ../../nixos/modules/rustic
+    ../../nixos/services/vaultwarden.nix
     ../../nixos/tailscale.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
@@ -58,7 +61,6 @@
       "/var/lib/tailscale"
       "/var/lib/transmission"
       "/var/lib/samba"
-      "/var/lib/bitwarden_rs"
       "/var/lib/NetworkManager"
       "/var/lib/jellyfin"
       "/var/lib/rancher"
@@ -94,6 +96,24 @@
   services.comin.machineId = "a7619247e32e4b82adaed24e0dfbd57e";
 
   homelab.monitoring.exporterIP = "100.114.10.116";
+
+  # The shared secrets.yaml still needs the Ed25519 host key.
+  sops.age = {
+    keyFile = "/persist/var/lib/sops-nix/key.txt";
+    generateKey = true;
+    sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+  };
+  sops.gnupg.sshKeyPaths = [ ];
+
+  sops.secrets.rustic_primary_env = {
+    sopsFile = ../../secrets/scilo-rustic.env;
+    format = "dotenv";
+    key = "";
+  };
+  homelab.rustic.repositories.primary = {
+    profile = ../../nixos/modules/rustic/primary.toml;
+    environmentFile = config.sops.secrets.rustic_primary_env.path;
+  };
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";
@@ -284,27 +304,6 @@
         "veto files" = "/._*/.DS_Store/";
         "delete veto files" = "yes";
       };
-    };
-  };
-
-  services.vaultwarden = {
-    enable = true;
-    config.rocketPort = 19317;
-    backupDir = "/media/local/backup/vaultwarden";
-  };
-
-  services.borgbackup.jobs.vaultwarden = {
-    paths = "/media/local/backup/vaultwarden";
-    encryption.mode = "repokey";
-    encryption.passCommand = "cat ${config.sops.secrets.borg_passphrase.path}";
-    environment.BORG_RSH = "ssh -o 'StrictHostKeyChecking=no' -i ${config.sops.secrets.borg_private_key.path}";
-    repo = "borg@alpha.sciyoshi.com:.";
-    compression = "auto,zstd";
-    startAt = "daily";
-    prune.keep = {
-      daily = 7;
-      weekly = 4;
-      monthly = -1;
     };
   };
 

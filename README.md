@@ -52,6 +52,7 @@ nixos/                     # shared NixOS modules and service configs
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
+  services/vaultwarden.nix # Vaultwarden on scilo, local and off-site backups
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -64,7 +65,8 @@ overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
 secrets.yaml               # shared SOPS secrets
 secrets/koi.yaml           # Koi-only SOPS secrets
-secrets/koi-rustic.env     # SOPS-encrypted backup credentials, once provisioned
+secrets/koi-rustic.env     # SOPS-encrypted Rustic credentials for koi
+secrets/scilo-rustic.env   # SOPS-encrypted Rustic credentials for scilo
 .sops.yaml                 # sops recipients
 ```
 
@@ -538,13 +540,68 @@ before starting the isolated PDS. Use the matching original
 [`tranquil_env`](#tranquil-pds-on-koi). Block outbound traffic during the
 exercise and verify a known record and its blob before relying on backups.
 
+### Vaultwarden database on scilo
+
+Every hourly or manual start of `rustic-vaultwarden.service` uses SQLite's
+online backup API to copy `/var/lib/bitwarden_rs/db.sqlite3`, including
+committed WAL changes. It checks the `users` and `ciphers` tables and runs
+`PRAGMA integrity_check` before uploading. The root-only copy under
+`/run/rustic-vaultwarden/` disappears when the job finishes.
+
+Only the database goes to `primary/`. Keep the separate local backup in
+`/media/local/backup/vaultwarden` for attachments, Sends and RSA keys.
+The legacy Borg job still points to retired `alpha` and has been failing.
+
+1. Review any existing policy for `rustic-scilo` before importing
+   [scilo-writer.json](nixos/modules/rustic/scilo-writer.json) in OVH.
+   It allows listing both buckets and reading and writing hot `primary/`,
+   hot `archive/` and cold `archive/`. It denies object deletion in these
+   prefixes. Overwrites remain possible. No archive backup runs here.
+2. Run `sops edit secrets/scilo-rustic.env` with scilo's
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and the existing primary
+   `RUSTIC_PASSWORD`. Only scilo's native PQ age identity at
+   `/persist/var/lib/sops-nix/key.txt` and the recovery identity on sci
+   receive this file. Scilo still imports its SSH key for `secrets.yaml`.
+3. After deploying, run on scilo and check the first upload.
+
+```sh
+sudo systemctl start rustic-vaultwarden.service
+systemctl list-timers rustic-vaultwarden.timer
+sudo journalctl -u rustic-vaultwarden -n 30
+```
+
+### Verify a Vaultwarden restore on sci
+
+From the checkout root, choose a snapshot ID from the filtered list.
+Restore to a private temporary directory and check the database offline.
+
+```sh
+export profile="$PWD/nixos/modules/rustic/primary"
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$profile" --no-cache snapshots --filter-host scilo --filter-label vaultwarden'
+read -r snapshot_id
+dest=$(mktemp -d)
+export snapshot_id dest
+sops exec-env secrets/scilo-rustic.env \
+  'rustic -P "$profile" --no-cache restore --no-ownership "$snapshot_id" "$dest"'
+nix shell .#nixosConfigurations.scilo.pkgs.sqlite.bin -c sqlite3 -readonly -bail \
+  "$dest/run/rustic-vaultwarden/db.sqlite3" \
+  'SELECT 1 FROM users LIMIT 0; SELECT 1 FROM ciphers LIMIT 0; PRAGMA integrity_check;'
+```
+
+Expect `ok`. Treat the restored database as sensitive and remove the
+temporary directory after testing. For live recovery, stop Vaultwarden,
+preserve the old database and its WAL and SHM files together, and install
+the verified copy as `vaultwarden:vaultwarden` with mode `0600`. Keep the
+old sidecars out of the restored directory before restarting Vaultwarden.
+
 ### Primary retention
 
 The `[forget]` policy in `primary.toml` keeps 48 hourly, 30 daily, 12 weekly,
 24 monthly and all yearly recovery points per host and label. Changing
 the source paths within a job keeps the same history for retention.
 
-Maintenance is manual on sci. Koi's hourly job only backs up. After a
+Maintenance is manual on sci. The hourly jobs only back up. After a
 verified restore, use the primary profile and maintenance credentials with
 delete access. Preview the daily retention decision and weekly cleanup
 separately.
@@ -967,10 +1024,10 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   and `journalctl -u comin` on the affected host. The dashboard shows each
   host's last observed commit and status. Short-lived changes between
   scrapes can be missed.
-- A failed PostgreSQL dump or Rustic upload raises an alert. A missing or
-  stale success timestamp also raises one after 90 minutes. The timestamp
-  tracks successful completion of the hourly job. Use the
-  [restore check](#verify-a-pds-restore-on-sci) to verify data in OVH.
+- Failed database copies and Rustic uploads raise alerts. A missing or
+  stale success timestamp also raises one after 90 minutes per job.
+  Verify OVH data with the [PDS](#verify-a-pds-restore-on-sci) and
+  [Vaultwarden](#verify-a-vaultwarden-restore-on-sci) restore checks.
 - Less than 10% available disk space for 15 minutes alerts on writable
   filesystems. The exporter tracks `/`, `/boot` and mounts directly under
   `/media`, plus sci's separate `/srv/data` disk. The Btrfs root shares

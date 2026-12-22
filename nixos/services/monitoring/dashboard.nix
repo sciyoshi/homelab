@@ -44,11 +44,17 @@ let
     options = {
       graphMode = "none";
       colorMode = "value";
-      textMode = if target.legendFormat == "" then "value" else "name";
+      textMode =
+        if target.legendFormat == "" then
+          "value"
+        else if defaults ? unit then
+          "value_and_name"
+        else
+          "name";
     };
     fieldConfig.defaults = defaults;
   };
-  age = ''time() - rustic_last_success_timestamp_seconds{backup="tranquil-pds"}'';
+  age = ''time() - rustic_last_success_timestamp_seconds{backup=~"tranquil-pds|vaultwarden"}'';
   deployment = ''label_replace((comin_deployment_info{status="failed"} * 2) or comin_deployment_info, "revision", "$1", "commit_id", "(.{8}).*")'';
   # Keep the status and commit labels, with failures above the red threshold.
   activation = query "A" deployment "{{host}} · {{status}} · {{revision}}";
@@ -71,7 +77,7 @@ in
   };
   panels = [
     (stat 1 "Last activation" 0 9 activation { thresholds = thresholds 2; })
-    (stat 2 "Last successful OVH backup" 9 8 (query "A" age "") {
+    (stat 2 "Last successful OVH backup" 9 8 (query "A" age "{{host}} · {{backup}}") {
       unit = "s";
       thresholds = thresholds 5400;
     })
@@ -110,7 +116,7 @@ in
         w = 12;
         h = 8;
       };
-      targets = [ (query "A" age "Tranquil PDS") ];
+      targets = [ (query "A" age "{{host}} · {{backup}}") ];
       fieldConfig.defaults = {
         unit = "s";
         min = 0;

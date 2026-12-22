@@ -36,14 +36,14 @@ tests:
           - exp_labels: {job: node, name: postgresqlBackup-tranquil-pds.service, state: failed}
             exp_annotations:
               summary: Hourly OVH backup failed in postgresqlBackup-tranquil-pds.service
-              description: Check the PostgreSQL dump and Rustic journals before retrying rustic-tranquil-pds.service.
+              description: Check the failed unit journal before retrying the Rustic service.
       - eval_time: 30s
         alertname: BackupFailed
         exp_alerts:
           - exp_labels: {job: node, name: rustic-tranquil-pds.service, state: failed}
             exp_annotations:
               summary: Hourly OVH backup failed in rustic-tranquil-pds.service
-              description: Check the PostgreSQL dump and Rustic journals before retrying rustic-tranquil-pds.service.
+              description: Check the failed unit journal before retrying the Rustic service.
       - eval_time: 1m
         alertname: BackupFailed
         exp_alerts: []
@@ -62,9 +62,39 @@ tests:
         exp_alerts:
           - exp_labels: {backup: tranquil-pds}
             exp_annotations:
-              summary: No successful Tranquil PDS backup to OVH for over 90 minutes
+              summary: No successful tranquil-pds backup to OVH for over 90 minutes
       - eval_time: 92m
         alertname: BackupStale
+        exp_alerts: []
+
+  - name: Vaultwarden fails while the PDS keeps succeeding
+    interval: 1m
+    input_series:
+      - series: 'node_systemd_unit_state{job="node",host="scilo",name="rustic-vaultwarden.service",state="failed"}'
+        values: '0+0x59 1+0x31 0'
+      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="vaultwarden"}'
+        values: '0+0x91 5520'
+      - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"}'
+        values: '0+0x59 3600+0x32'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels: {host: scilo, job: node, name: rustic-vaultwarden.service, state: failed}
+            exp_annotations:
+              summary: Hourly OVH backup failed in rustic-vaultwarden.service
+              description: Check the failed unit journal before retrying the Rustic service.
+      - eval_time: 91m
+        alertname: BackupStale
+        exp_alerts:
+          - exp_labels: {host: scilo, backup: vaultwarden}
+            exp_annotations:
+              summary: No successful vaultwarden backup to OVH for over 90 minutes
+      - eval_time: 92m
+        alertname: BackupStale
+        exp_alerts: []
+      - eval_time: 92m
+        alertname: BackupTimestampMissing
         exp_alerts: []
 
   - name: Allow time for the first hourly run
@@ -75,9 +105,13 @@ tests:
       - eval_time: 90m
         alertname: BackupTimestampMissing
         exp_alerts:
-          - exp_labels: {backup: tranquil-pds}
+          - exp_labels: {host: koi, backup: tranquil-pds}
             exp_annotations:
-              summary: No Tranquil PDS backup timestamp
+              summary: No tranquil-pds backup timestamp
+              description: Check the Rustic timer, backup journals and node exporter textfile collector.
+          - exp_labels: {host: scilo, backup: vaultwarden}
+            exp_annotations:
+              summary: No vaultwarden backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
   - name: Separate a single exporter failure from losing both exporters

@@ -25,21 +25,23 @@ groups:
           summary: Comin cannot fetch the GitHub repository
 
       - alert: BackupFailed
-        expr: node_systemd_unit_state{job="node",name=~"(postgresqlBackup|rustic)-tranquil-pds[.]service",state="failed"} == 1
+        expr: node_systemd_unit_state{job="node",name=~"(postgresqlBackup-tranquil-pds|rustic-(tranquil-pds|vaultwarden))[.]service",state="failed"} == 1
         annotations:
           summary: 'Hourly OVH backup failed in {{ $labels.name }}'
-          description: Check the PostgreSQL dump and Rustic journals before retrying rustic-tranquil-pds.service.
+          description: Check the failed unit journal before retrying the Rustic service.
 
       - alert: BackupStale
-        expr: time() - rustic_last_success_timestamp_seconds{backup="tranquil-pds"} > 90 * 60
+        expr: time() - rustic_last_success_timestamp_seconds{backup=~"tranquil-pds|vaultwarden"} > 90 * 60
         annotations:
-          summary: No successful Tranquil PDS backup to OVH for over 90 minutes
+          summary: 'No successful {{ $labels.backup }} backup to OVH for over 90 minutes'
 
       - alert: BackupTimestampMissing
-        expr: absent(rustic_last_success_timestamp_seconds{backup="tranquil-pds"})
+        expr: |
+          absent(rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"})
+          or absent(rustic_last_success_timestamp_seconds{host="scilo",backup="vaultwarden"})
         for: 90m
         annotations:
-          summary: No Tranquil PDS backup timestamp
+          summary: 'No {{ $labels.backup }} backup timestamp'
           description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
       - alert: HostUnreachable

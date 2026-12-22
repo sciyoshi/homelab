@@ -54,6 +54,7 @@ nixos/                     # shared NixOS modules and service configs
   services/home-assistant/ # native HA on sci, separate from scilo's container
   services/pds-https.nix   # Caddy and DNS-01 certificates for the PDS
   services/tranquil-pds.nix # Tranquil, PostgreSQL and persistent PDS data
+  services/vaultwarden.nix # Vaultwarden on scilo and database backups
 darwin/                    # shared nix-darwin modules
   profiles/workstation.nix # defaults for any personal Mac
   modules/                 # Determinate, defaults, Homebrew, applications, fonts
@@ -66,7 +67,8 @@ overlays/                  # custom package overlays
 k3s/                       # Kubernetes-side config artifacts
 secrets.yaml               # shared SOPS secrets, age + pgp
 secrets/koi.yaml           # Koi-only SOPS secrets
-secrets/koi-rustic.env     # SOPS-encrypted backup credentials, once provisioned
+secrets/koi-rustic.env     # SOPS-encrypted Rustic credentials for koi
+secrets/scilo-rustic.env   # SOPS-encrypted Rustic credentials for scilo
 .sops.yaml                 # recipients
 ```
 
@@ -142,6 +144,9 @@ SOPS recipients live in `.sops.yaml`. Koi uses its own creation rule for
 `secrets.yaml` recipients.
 Koi uses native PQ age recipients on Koi and sci. Its identity lives at
 `/persist/var/lib/sops-nix/key.txt`. SSH key import is disabled on Koi.
+Scilo uses the same persistent path for its own PQ age identity. Only
+`scilo_pq` and `sciyoshi` receive `secrets/scilo-rustic.env`. Keep the separate
+SSH-derived `scilo` recipient and Ed25519 import for `secrets.yaml`.
 
 Hosts using the shared file derive age keys from:
 
