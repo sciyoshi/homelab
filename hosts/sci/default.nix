@@ -8,11 +8,16 @@
     ../../nixos/modules/nvidia.nix
     ../../nixos/modules/gaming.nix
     ../../nixos/modules/development.nix
+    ../../nixos/services/comin.nix
+    ../../nixos/services/monitoring/exporters.nix
     ../../nixos/services/home-assistant
   ];
 
   networking.hostName = "sci";
   system.stateVersion = "25.05";
+
+  services.comin.machineId = "ccbcd2fb926b492494aa84e465aa92b8";
+  homelab.monitoring.exporterIP = "100.106.60.118";
 
   services.sshd.enable = true;
   users.users.sciyoshi.openssh.authorizedKeys.keys = [

@@ -33,7 +33,7 @@ in
         extraFlags = [
           "--collector.disable-defaults"
           # Root covers /home, /nix and /persist on the same Btrfs filesystem.
-          "--collector.filesystem.mount-points-include=^/($|boot$|media/[^/]+$)"
+          "--collector.filesystem.mount-points-include=^/($|boot$|media/[^/]+$|srv/data$)"
           "--collector.netdev.device-exclude=^(lo|veth.*|podman.*|br-.*|docker.*)$"
         ];
       };
