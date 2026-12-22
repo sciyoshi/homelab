@@ -851,10 +851,11 @@ persistent ED25519 host key is missing. Choose GRUB's `no-rollback`
 specialisation (or append `impermanence.disable=1` to the kernel command line)
 for recovery. New service state must be added to `environment.persistence`.
 
-Use `ssh sciyoshi@koi` over Tailscale (currently `100.102.219.23`). The
-firewall accepts SSH on `tailscale0` and keeps TCP 22 closed on the public IPv4
-and IPv6 addresses. OpenSSH still handles authentication. Root SSH and password
-logins are disabled. Agent forwarding and passwordless sudo remain available.
+Use `ssh sciyoshi@koi` over Tailscale. OpenSSH listens on `100.102.219.23`
+and `fd7a:115c:a1e0::ad3a:db18` on port 22. Update both addresses in
+`hosts/koi/default.nix` if Koi gets a new Tailscale identity. Public port 22
+serves [Git via Knot](#tangled-knot-on-koi). Root SSH and password logins
+are disabled. Agent forwarding and passwordless sudo remain available.
 
 On first activation, sops-nix generates a native age identity at
 `/persist/var/lib/sops-nix/key.txt`. It survives root rollback. To read only
@@ -968,8 +969,10 @@ update existing accounts.
 Keep `git.sciyoshi.com` as a DNS-only CNAME to `koi.sciyoshi.com`. The name
 is the Knot's identity. [Knot](nixos/services/tangled-knot.nix) uses the
 PDS's public Caddy listeners with its own DNS-01 certificate and a loopback
-backend on port 5555. Git SSH goes directly to Knot on TCP 2222. Host SSH
-stays on the tailnet.
+backend on port 5555. On `ens3`, the firewall forwards IPv4 and IPv6 TCP
+port 22 to Knot's port 2222 and blocks direct WAN connections to 2222.
+Use Tangled's SSH clone URLs as shown. Remove any `Port 2222` override
+for `git.sciyoshi.com` from client SSH settings.
 
 The `sciyoshi.com` DID administers the Knot. Membership controls repository
 creation. Knot publishes the ACME contact address as its operator email.
@@ -1018,8 +1021,10 @@ keys and machine ID in a private directory with this layout:
 For a fresh install without a saved Tailscale identity, prepare a temporary
 installer configuration with `services.openssh.openFirewall = true` and
 `systemd.services.comin.enable = false`. Keep the key-only `sciyoshi` login. This
-lets you enroll the machine before Comin can close public SSH. Keep these
-temporary changes off the deployment branches.
+allows sshd to listen on all addresses and disables the Git port redirect.
+After enrollment, check `tailscale ip` against both addresses in the host
+configuration before restoring the normal settings. Keep these temporary
+changes off the deployment branches.
 
 Validate and build, then install with
 [nixos-anywhere](https://github.com/nix-community/nixos-anywhere/blob/main/docs/quickstart.md):

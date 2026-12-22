@@ -5,6 +5,8 @@
   ...
 }:
 let
+  tailnetIPv4 = "100.102.219.23";
+  tailnetIPv6 = "fd7a:115c:a1e0::ad3a:db18";
   publicAddresses = [
     "149.56.135.22"
     "[2607:5300:205:200::b755]"
@@ -69,7 +71,7 @@ in
   services.caddy.virtualHosts."git.sciyoshi.com".listenAddresses = publicAddresses;
   services.grafana.settings.server.domain = "grafana.sciyoshi.com";
   homelab.monitoring = {
-    tailnetIP = "100.102.219.23";
+    tailnetIP = tailnetIPv4;
     peers = [
       "scilo"
       "sci"
@@ -89,9 +91,17 @@ in
     OOMPolicy = "kill";
   };
 
+  # Allow sshd to start before tailscale0 has its addresses.
+  # Grafana also sets the IPv4 value while monitoring runs here.
+  boot.kernel.sysctl."net.ipv4.ip_nonlocal_bind" = lib.mkDefault 1;
+  boot.kernel.sysctl."net.ipv6.ip_nonlocal_bind" = 1;
   services.openssh = {
-    # networking.nix trusts tailscale0. Keep port 22 closed on the WAN.
     openFirewall = false;
+    # The temporary installer enables public OpenSSH for Tailscale enrollment.
+    listenAddresses = lib.mkIf (!config.services.openssh.openFirewall) [
+      { addr = tailnetIPv4; }
+      { addr = tailnetIPv6; }
+    ];
     settings = {
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
