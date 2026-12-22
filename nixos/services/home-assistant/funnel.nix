@@ -9,11 +9,12 @@ let
 in
 {
   # Keep HA's public endpoint on the personal tailnet when the desktop switches
-  # accounts. Only Tailscale's identity is persistent; login once per README.md.
+  # accounts. Only the node identity persists. Log in once per docs/home-assistant.md.
   containers.ha-tailscale = {
     autoStart = true;
     ephemeral = true;
     # Share loopback to reach HA, but create no VPN interface or host routes.
+    # The host's DNS and exit node still affect the container's outbound traffic.
     privateNetwork = false;
     bindMounts."/var/lib/tailscale" = {
       hostPath = "/var/lib/ha-tailscale";

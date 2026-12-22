@@ -35,11 +35,13 @@
     '')
   ];
 
-  # ZG-808Z (CC2652P1): Koenkk OpenThread RCP 2025.3.1, dedicated to Thread.
-  # The ConBee II remains the ZHA radio. See README.md for firmware and pairing.
+  # The ZG-808Z (CC2652P1) runs Koenkk's OpenThread RCP 2025.3.1 at 460800 baud.
+  # Keep the ConBee II on ZHA. See docs/home-assistant.md for pairing and
+  # the unverified stock firmware backup before attempting recovery.
   services.openthread-border-router = {
     backboneInterfaces = [ "enp5s0" ];
     radio = {
+      # The CH340 has no unique serial number. Recheck this path if adding a second one.
       device = "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0";
       baudRate = 460800;
       flowControl = false;

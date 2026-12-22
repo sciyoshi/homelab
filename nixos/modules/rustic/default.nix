@@ -41,6 +41,9 @@ let
     };
   };
 
+  # A job name is also its snapshot label. Submit all absolute paths in one
+  # snapshot so recovery can use a single ID. Keep the expected jobs in
+  # services/monitoring/backup-targets.nix in sync when renaming or moving one.
   backupService =
     name: job:
     let

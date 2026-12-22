@@ -60,6 +60,8 @@ in
     after = [ "postgresql-setup.service" ];
   };
 
+  # Only the uploaded snapshot survives root rollback. Tranquil stays online,
+  # so a blob deleted after pg_dump can be missing when Rustic reads the files.
   homelab.rustic.backups.tranquil-pds = {
     repository = "primary";
     schedule = "hourly";

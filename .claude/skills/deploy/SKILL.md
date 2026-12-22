@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Deploy reviewed homelab changes through Comin on koi and fellow-sci or local rebuilds on other hosts.
+description: Deploy reviewed homelab changes through Comin on managed hosts or local rebuilds on other hosts.
 ---
 
 # Deploy
@@ -21,11 +21,11 @@ the user before activating.** Build first, surface the diff, then deploy.
    ```
 3. Confirm which host(s). If ambiguous, ask.
 
-## Comin on koi and fellow-sci
+## Comin on managed hosts
 
-Build the target first using the commands below. See README for the testing
-branch workflow and rollback instructions. Pushing to `main` can activate both
-machines. Committing to a host's local `testing-<hostname>` branch can also
+Build the target first using the commands below. See [deployment and recovery](../../../docs/deployment.md)
+for testing and rollback. Pushing to `main` can activate all four Comin hosts.
+Committing to a host's local `testing-<hostname>` branch can also
 trigger activation. Get explicit approval before either action.
 
 Check `comin status` on the target. Use `ssh sciyoshi@koi` over Tailscale and

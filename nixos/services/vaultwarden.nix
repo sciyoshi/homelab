@@ -30,6 +30,8 @@ in
   };
 
   # Take an online copy including committed WAL changes on every attempt.
+  # The database and attachments share a root-only tmpfs staging directory
+  # until upload finishes. Recheck /run capacity as attachments grow.
   systemd.services.rustic-vaultwarden = {
     unitConfig.RequiresMountsFor = [ dataDir ];
     serviceConfig = {

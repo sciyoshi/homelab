@@ -40,7 +40,8 @@
     ];
   };
 
-  # Install the service-account JSON before switching; see README.md.
+  # HA cannot start until the service-account key exists. Provision it before
+  # switching as described in docs/home-assistant.md.
   systemd.services.home-assistant.serviceConfig.LoadCredential = [
     "google-home.json:${config.homelab.homeAssistant.credentialsDirectory}/google-home.json"
   ];

@@ -1,5 +1,8 @@
 _: prev: {
   home-assistant = prev.home-assistant.overrideAttrs (old: {
+    # Recheck on HA upgrades. Waiting for the service handler still allows
+    # a moving blind to report later positions via Report State. Slow handlers
+    # can still return stale state after the two-second deadline.
     postPatch = (old.postPatch or "") + ''
       # With report_state enabled, HA otherwise returns SUCCESS with the old
       # state before the service runs. Google Home then reverses its UI toggle.

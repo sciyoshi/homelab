@@ -54,7 +54,8 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
-    # Provision this root-only file as described in README.md before first start.
+    # Provision the root-only account file before first start (docs/home-assistant.md).
+    # Restart after edits so systemd refreshes the private credential copy.
     unitConfig.ConditionPathExists = account;
     serviceConfig = {
       User = "eufy-security";

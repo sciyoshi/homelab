@@ -1,5 +1,5 @@
 # Optional Comin deployment. Importing this module enables the daemon; the
-# host supplies services.comin.hostname. See README "Comin on fellow-sci".
+# host supplies services.comin.hostname. See docs/deployment.md for setup.
 {
   config,
   inputs,
@@ -36,7 +36,7 @@ in
     ];
   };
   # Comin's upstream module reads nix.package, which Determinate disables.
-  # Keep macOS tools available for activation, including the legacy user script.
+  # Legacy activate-user needs grep before the main activation script sets PATH.
   launchd.daemons.comin.serviceConfig.EnvironmentVariables = lib.mkForce {
     PATH = lib.concatStringsSep ":" [
       (lib.makeBinPath [

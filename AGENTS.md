@@ -4,8 +4,9 @@ Personal Nix homelab config. This is a public repo, but it is for my machines
 only. Prioritize making it easy for me and future agents to change safely, not
 onboarding strangers.
 
-The human-facing runbook lives in `README.md`. This file is for agents: current
-layout, conventions, commands, and operational boundaries.
+[README.md](README.md) gives the overview and links to the [runbooks](docs/).
+Keep operational procedures in `docs/` and implementation details in comments
+beside the relevant configuration.
 
 The repo is normally checked out at `~/.homelab`; newer machines may use
 `~/.setup`. Hosts keep local checkouts so quick local `nixos-rebuild` or
@@ -33,6 +34,7 @@ Nix generations and deploy tooling.
 
 ```text
 flake.nix                  # inputs + outputs dispatcher
+docs/                      # operational guides and recovery procedures
 nix/
   checks.nix               # isolated profiles and monitoring tests
   darwin.nix               # darwinConfigurations = { fellow-sci = ...; }
@@ -95,7 +97,7 @@ Types:
 - `fix` — bug fix, broken build, wrong config
 - `chore` — flake lock bumps, housekeeping, no behavior change
 - `refactor` — moving things without changing behavior
-- `docs` — README / AGENTS.md
+- `docs` — README, docs, AGENTS.md and module comments
 
 Useful examples:
 
@@ -220,7 +222,7 @@ home-manager switch --flake ~/.homelab#sciyoshi
 ```
 
 Check automated deployments with `comin status` on `koi`, `sci`, `scilo` or `fellow-sci`.
-Other hosts still use manual rebuilds. See README for the Comin workflow.
+Other hosts still use manual rebuilds. See [the Comin workflow](docs/deployment.md).
 
 ## Before Finishing A Change
 
@@ -257,7 +259,7 @@ wants to eyeball diffs first.
   `environment.persistence`. The `no-rollback` specialisation is for recovery.
   Its first boot requires the SSH host keys staged under `/persist/etc/ssh`.
   Connect over Tailscale with `ssh sciyoshi@koi` and use passwordless sudo.
-  For a fresh install, see README for Tailscale enrollment before closing WAN SSH.
+  For a fresh install, follow [Koi enrollment](docs/koi.md#fresh-installation) before closing WAN SSH.
 - Comin runs on koi, sci, scilo and fellow-sci, using default `main` and
   `testing-<hostname>` branches on GitHub (300s) and the host's `~/.setup` (5s).
   Eligible local testing commits take precedence over GitHub testing commits and
@@ -265,12 +267,14 @@ wants to eyeball diffs first.
   unchanged; Darwin tests run full activation. `/var/lib/comin` is persisted on
   koi, sci and scilo. All three import `nixos/services/comin.nix` and set their own
   `services.comin.machineId`. Comin never updates the editable working tree or flake inputs.
-  Suspend Comin before manual deployments; see README for the local workflow.
+  Suspend Comin before manual deployments. Follow [the local workflow](docs/deployment.md#manual-switches).
   Run full-repository checks on the workstation: koi has only 4 GiB RAM.
-  Bound on-host evaluations with a systemd memory limit, as shown in README.
+  Bound on-host evaluations with a systemd memory limit, as shown in
+  [the Koi example](docs/deployment.md#test-a-local-change).
   Pinned Comin can skip returning from a local test to an already-deployed
   system path. Reset the testing ref to upstream, restart Comin, and verify
-  activation; see README. This issue remains unpatched.
+  activation as described in [recovery](docs/deployment.md#return-to-main).
+  This issue remains unpatched.
   fellow-sci uses the upstream Darwin module, an admin-group control socket, and
   `/var/log/comin.log`. Automatic switching and Comin's self-restart were verified
   on 2026-11-17. Comin is resumed. launchd runs Comin under

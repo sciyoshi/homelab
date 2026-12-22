@@ -12,7 +12,8 @@
 
   users.users.sciyoshi.hashedPasswordFile = "/persist/passwords/sciyoshi";
 
-  # Impermanence behavior and recovery notes are in README.md.
+  # The initrd needs the persisted login hash before it can safely discard root.
+  # Boot no-rollback to repair it. See docs/sci.md.
   boot.initrd.systemd.services.rollback = {
     description = "Restore the empty Btrfs root";
     unitConfig = {

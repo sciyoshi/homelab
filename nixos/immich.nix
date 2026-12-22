@@ -67,6 +67,8 @@ in
       "${photosLocation}/encoded-video"
     ];
     # Immich stores some motion-photo originals alongside generated transcodes.
+    # Recheck asset."originalPath" when adding external libraries or changing
+    # the layout. Preserve sidecars and motion clips while skipping derivatives.
     globs = [
       "**/library/**"
       "**/upload/**"

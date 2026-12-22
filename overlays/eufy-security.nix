@@ -12,7 +12,10 @@ in
         domain = "eufy_security";
         src = integration;
         inherit (manifest) version;
-        # Eufy Auto streaming can select H.265; expose H.264 for HA browsers.
+        # Auto can send 4K H.265 and stale codec metadata. Wait for a full header
+        # and reconnect go2rtc on codec changes. Browser playback needs H.264.
+        # Keep the 1080p cap and even width for portrait E340 video or FFmpeg
+        # fails with "width not divisible by 2". Avoid upscaling smaller feeds.
         patches = [ ./eufy-security-h264.patch ];
         dependencies = with final.home-assistant.python3Packages; [
           aiortsp
