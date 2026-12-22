@@ -8,6 +8,7 @@
   imports = [
     ./hardware.nix
     ../../nixos/profiles/server.nix
+    ../../nixos/services/comin.nix
     ../../nixos/tailscale.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
@@ -55,6 +56,7 @@
       "/etc/nixos"
       "/var/log"
       "/var/lib/nixos"
+      "/var/lib/comin"
       "/var/lib/tailscale"
       "/var/lib/transmission"
       "/var/lib/samba"
@@ -90,6 +92,8 @@
   boot.supportedFilesystems = [ "btrfs" ];
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
+  services.comin.machineId = "a7619247e32e4b82adaed24e0dfbd57e";
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";

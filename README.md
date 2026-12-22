@@ -659,7 +659,8 @@ home-manager switch --flake ~/.homelab#sciyoshi
 
 ## Deployment and automation
 
-- Comin deploys committed changes on [koi](#comin-on-koi) and
+- Comin deploys committed changes on [koi](#comin-on-koi),
+  [scilo](#comin-on-scilo), and
   [fellow-sci](#comin-on-fellow-sci). Check `comin status` on the target and
   suspend Comin before a manual switch.
 - Other hosts use local rebuilds from their checkouts.
@@ -1073,14 +1074,32 @@ though the manager reports it is not suspended. Run `comin suspend` followed by
 
 Push regular deployment changes to `main`. To test from another machine, push
 commits based on the latest `main` to GitHub's `testing-koi`; an eligible local
-testing branch still takes precedence. Other NixOS hosts retain their existing
-deployment workflows.
+testing branch still takes precedence.
 
 Trial validation on 2026-11-17: local `testing-koi` commits were fetched and
 activated with `test`, with the GRUB configuration unchanged. The five-minute
 GitHub poll fetched and evaluated a newer upstream commit; this exposed the
 already-deployed-path behavior above. The local smoke-test commit is saved on
 `comin-smoke-test-2026-11-17` in koi's checkout.
+
+### Comin on scilo
+
+Scilo and koi share the [NixOS Comin module](nixos/services/comin.nix).
+Each host sets `services.comin.machineId` to its own `/etc/machine-id`.
+If you replace the machine, check this value before enabling deployments.
+Comin keeps its state in `/var/lib/comin` under `/persist`.
+
+Scilo polls GitHub every five minutes and switches to successful `main`
+builds automatically. It also polls `~/.setup` every five seconds. Follow
+the [koi workflow](#comin-on-koi) with `testing-scilo` for local or GitHub
+tests. Create the branch from the latest `origin/main` before your first test.
+An eligible local test takes precedence and leaves the boot default unchanged.
+Comin leaves the editable checkout alone.
+
+```sh
+ssh sciyoshi@scilo 'comin status'
+ssh sciyoshi@scilo 'sudo journalctl -b -u comin -n 40 --no-pager'
+```
 
 ### Comin on fellow-sci
 
