@@ -4,7 +4,6 @@
     ./hardware/ovh.nix
     ./profiles/base.nix
     ./modules/administration.nix
-    ./tailscale.nix
     ./modules/openssh.nix
     ./users.nix
     ./borgbackup.nix

@@ -13,7 +13,6 @@
     ../../nixos/services/monitoring/backup.nix
     ../../nixos/modules/rustic
     ../../nixos/services/vaultwarden.nix
-    ../../nixos/tailscale.nix
     ../../nixos/databases.nix
     ../../nixos/immich.nix
     ../../nixos/secrets.nix
@@ -133,10 +132,7 @@
 
   services.tailscale = {
     enable = true;
-    autoconnect = {
-      enable = true;
-      authKeyCommand = ''cat "${config.sops.secrets.tailscale_key.path}"'';
-    };
+    authKeyFile = config.sops.secrets.tailscale_key.path;
   };
 
   hardware.graphics = {
