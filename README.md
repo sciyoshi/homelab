@@ -1272,7 +1272,14 @@ ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.ale
 ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
 ```
 
-To run the alert tests alone on x86_64 Linux without sending email, use
+When adding, moving or retiring a Rustic job, update
+[the backup targets](nixos/services/monitoring/backup-targets.nix) and the
+[alert tests](nixos/services/monitoring/rules.test.yml). The targets supply the
+exporter unit filters, Prometheus alerts and Grafana thresholds. On x86_64
+Linux, `nix flake check --no-build` compares the expected host and job names
+with the Rustic jobs configured across all NixOS hosts.
+
+To run the rendered alert tests alone on x86_64 Linux without sending email, use
 `nix build --no-link -L .#checks.x86_64-linux.monitoring-rules`.
 
 When moving the stack, keep [backup.nix](nixos/services/monitoring/backup.nix)

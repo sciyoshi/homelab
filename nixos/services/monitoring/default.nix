@@ -18,7 +18,8 @@ let
       labels.host = host;
     }) config.homelab.monitoring.peers;
   };
-  dashboard = import ./dashboard.nix;
+  backups = import ./backup-targets.nix pkgs;
+  dashboard = import ./dashboard.nix backups;
   hosts = import ./hosts.nix;
   dashboards = pkgs.linkFarm "grafana-dashboards" (
     map
@@ -69,7 +70,7 @@ in
         (scrape "node" prometheus.exporters.node.port)
       ];
 
-      ruleFiles = [ ./rules.yml ];
+      ruleFiles = [ backups.rules ];
       alertmanagers = [ { static_configs = [ (target prometheus.alertmanager.port) ]; } ];
       alertmanager = {
         enable = true;

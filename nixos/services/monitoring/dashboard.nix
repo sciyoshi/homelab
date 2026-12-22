@@ -1,3 +1,4 @@
+backups:
 let
   datasource = {
     type = "prometheus";
@@ -54,8 +55,6 @@ let
     };
     fieldConfig.defaults = defaults;
   };
-  age = ''time() - rustic_last_success_timestamp_seconds{backup=~"immich|tangled-knot|tranquil-pds|vaultwarden"}'';
-  mediaAge = ''time() - rustic_last_success_timestamp_seconds{host="scilo",backup="immich-media"}'';
   deployment = ''label_replace((comin_deployment_info{status="failed"} * 2) or comin_deployment_info, "revision", "$1", "commit_id", "(.{8}).*")'';
   # Keep the status and commit labels, with failures above the red threshold.
   activation = query "A" deployment "{{host}} · {{status}} · {{revision}}";
@@ -78,13 +77,13 @@ in
   };
   panels = [
     (stat 1 "Last activation" 0 9 activation { thresholds = thresholds 2; })
-    (stat 2 "Hourly OVH backups" 9 8 (query "A" age "{{host}} · {{backup}}") {
+    (stat 2 "Hourly OVH backups" 9 8 (query "A" backups.hourlyAge "{{host}} · {{backup}}") {
       unit = "s";
-      thresholds = thresholds 5400;
+      thresholds = thresholds backups.hourlySeconds;
     })
-    (stat 7 "Immich archive" 17 4 (query "A" mediaAge "") {
+    (stat 7 "Immich archive" 17 4 (query "A" backups.archiveAge "") {
       unit = "s";
-      thresholds = thresholds (36 * 3600);
+      thresholds = thresholds backups.archiveSeconds;
     })
     (stat 3 "Firing alerts" 21 3 (query "A" ''count(ALERTS{alertstate="firing"}) or vector(0)'' "") {
       thresholds = thresholds 1;
@@ -121,11 +120,11 @@ in
         w = 12;
         h = 8;
       };
-      targets = [ (query "A" age "{{host}} · {{backup}}") ];
+      targets = [ (query "A" backups.hourlyAge "{{host}} · {{backup}}") ];
       fieldConfig.defaults = {
         unit = "s";
         min = 0;
-        thresholds = thresholds 5400;
+        thresholds = thresholds backups.hourlySeconds;
         custom.thresholdsStyle.mode = "dashed";
       };
     }

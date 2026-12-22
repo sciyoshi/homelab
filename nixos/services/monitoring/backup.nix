@@ -1,8 +1,13 @@
 # Import on the machine running the backup, independently of Prometheus.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   backups = config.homelab.rustic.backups;
-  labels = lib.concatStringsSep "|" (map lib.escapeRegex (builtins.attrNames backups));
+  targets = import ./backup-targets.nix pkgs;
   metricsDir = "/var/lib/rustic-metrics";
 in
 {
@@ -12,7 +17,7 @@ in
       "textfile"
     ];
     extraFlags = [
-      "--collector.systemd.unit-include=^(rustic|postgresqlBackup)-(${labels})[.]service$"
+      "--collector.systemd.unit-include=^${targets.unitsFor config.networking.hostName}$"
       "--collector.textfile.directory=${metricsDir}"
     ];
   };

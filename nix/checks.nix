@@ -5,6 +5,7 @@
 }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
+  backups = import ../nixos/services/monitoring/backup-targets.nix pkgs;
   linux =
     profile:
     nixos.mkHost {
@@ -78,8 +79,26 @@ in
     assert !(config ? homelab.development.colimaAddress);
     evaluate "darwin-profile" mac.system;
 
+  x86_64-linux.backup-coverage =
+    let
+      inherit (pkgs) lib;
+      configured = lib.concatMap (
+        host:
+        let
+          inherit (host) config;
+          jobs = config.homelab.rustic.backups or { };
+        in
+        map (name: "${config.networking.hostName}/${name}") (builtins.attrNames jobs)
+      ) (builtins.attrValues nixos.configurations);
+      monitored = map (job: "${job.host}/${job.name}") backups.jobs;
+    in
+    assert lib.assertMsg (lib.sort builtins.lessThan configured == lib.sort builtins.lessThan monitored)
+      "Rustic jobs (${lib.concatStringsSep ", " configured}) differ from backup targets (${lib.concatStringsSep ", " monitored})";
+    pkgs.writeText "backup-coverage" "ok";
+
   x86_64-linux.monitoring-rules = pkgs.runCommand "monitoring-rules" { } ''
-    cd ${../nixos/services/monitoring}
+    ln -s ${backups.rules} rules.yml
+    cp ${../nixos/services/monitoring/rules.test.yml} rules.test.yml
     ${pkgs.prometheus.cli}/bin/promtool test rules rules.test.yml
     touch "$out"
   '';

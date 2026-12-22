@@ -25,43 +25,39 @@ groups:
           summary: Comin cannot fetch the GitHub repository
 
       - alert: BackupFailed
-        expr: node_systemd_unit_state{job="node",name=~"(postgresqlBackup-tranquil-pds|rustic-(immich|tangled-knot|tranquil-pds|vaultwarden))[.]service",state="failed"} == 1
+        expr: node_systemd_unit_state{job="node",name=~@hourlyUnits@,state="failed"} == 1
         annotations:
           summary: 'Hourly OVH backup failed in {{ $labels.name }}'
           description: Check the failed unit journal before retrying the Rustic service.
 
       - alert: BackupStale
-        expr: time() - rustic_last_success_timestamp_seconds{backup=~"immich|tangled-knot|tranquil-pds|vaultwarden"} > 90 * 60
+        expr: @hourlyAge@ > @hourlySeconds@
         annotations:
-          summary: 'No successful {{ $labels.backup }} backup to OVH for over 90 minutes'
+          summary: 'No successful {{ $labels.backup }} backup to OVH for over @hourlyMinutes@ minutes'
 
       - alert: BackupTimestampMissing
-        expr: |
-          absent(rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"})
-          or absent(rustic_last_success_timestamp_seconds{host="koi",backup="tangled-knot"})
-          or absent(rustic_last_success_timestamp_seconds{host="scilo",backup="immich"})
-          or absent(rustic_last_success_timestamp_seconds{host="scilo",backup="vaultwarden"})
-        for: 90m
+        expr: @hourlyMissing@
+        for: @hourlyMinutes@m
         annotations:
           summary: 'No {{ $labels.backup }} backup timestamp'
           description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
       - alert: ImmichArchiveFailed
-        expr: node_systemd_unit_state{job="node",host="scilo",name="rustic-immich-media.service",state="failed"} == 1
+        expr: node_systemd_unit_state{job="node",host="@archiveHost@",name="rustic-@archiveName@.service",state="failed"} == 1
         annotations:
           summary: Immich media backup to OVH failed
-          description: Check the media mount and the rustic-immich and rustic-immich-media journals.
+          description: Check the media mount and the rustic-immich and rustic-@archiveName@ journals.
 
       - alert: ImmichArchiveStale
-        expr: time() - rustic_last_success_timestamp_seconds{host="scilo",backup="immich-media"} > 36 * 3600
+        expr: @archiveAge@ > @archiveSeconds@
         annotations:
-          summary: No successful Immich media backup to OVH for over 36 hours
+          summary: No successful Immich media backup to OVH for over @archiveHours@ hours
 
       - alert: ImmichArchiveMissing
-        expr: absent(rustic_last_success_timestamp_seconds{host="scilo",backup="immich-media"})
-        for: 36h
+        expr: @archiveMissing@
+        for: @archiveHours@h
         annotations:
-          summary: No Immich media backup timestamp for 36 hours
+          summary: No Immich media backup timestamp for @archiveHours@ hours
 
       - alert: HostUnreachable
         expr: max by (host) (up{job=~"node|comin",host!=""}) == 0
