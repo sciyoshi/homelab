@@ -52,10 +52,6 @@
         mode = "0700";
       }
       "/var/lib/nixos"
-      {
-        directory = "/var/lib/comin";
-        mode = "0755";
-      }
       "/var/lib/systemd"
       "/var/lib/tailscale"
       "/var/log"

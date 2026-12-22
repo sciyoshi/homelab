@@ -8,6 +8,8 @@ let
   inherit (config.services) grafana prometheus;
   loopback = "127.0.0.1";
   target = port: { targets = [ "${loopback}:${toString port}" ]; };
+  localTarget = port: (target port) // { labels.host = config.networking.hostName; };
+  cominPort = config.services.comin.exporter.port;
   dashboard = import ./dashboard.nix;
   dashboards = pkgs.writeTextDir "dashboard.json" (builtins.toJSON dashboard);
 in
@@ -17,6 +19,12 @@ in
   options.homelab.monitoring.emailFrom = lib.mkOption {
     type = lib.types.str;
     description = "Verified Resend sender address for Alertmanager.";
+  };
+
+  options.homelab.monitoring.cominPeers = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = "Additional Tailscale hostnames serving metrics on the shared Comin port.";
   };
 
   config = {
@@ -37,6 +45,20 @@ in
         {
           job_name = "alertmanager";
           static_configs = [ (target prometheus.alertmanager.port) ];
+        }
+        {
+          job_name = "comin";
+          static_configs = [
+            (localTarget cominPort)
+          ]
+          ++ map (host: {
+            targets = [ "${host}:${toString cominPort}" ];
+            labels.host = host;
+          }) config.homelab.monitoring.cominPeers;
+        }
+        {
+          job_name = "node";
+          static_configs = [ (localTarget prometheus.exporters.node.port) ];
         }
       ];
 

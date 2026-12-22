@@ -969,8 +969,9 @@ Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
 addresses. Koi's Prometheus, Alertmanager, exporters and Grafana backend
 listen on loopback. Prometheus also scrapes `http://scilo:4243/metrics`
 over Tailscale. Scilo's `comin-metrics.socket` forwards connections from
-the tailnet to the local Comin exporter. If scilo's Tailscale IPv4 address
-changes, update the socket address in `hosts/scilo/default.nix`.
+the tailnet to the local Comin exporter. To add another NixOS host, set
+`homelab.comin.metricsTailnetIP` to its Tailscale IPv4 address and add its
+MagicDNS name to `homelab.monitoring.cominPeers` on koi.
 
 In Cloudflare, maintain the DNS-only A record for
 `grafana.sciyoshi.com` manually. It should point to `100.102.219.23`.

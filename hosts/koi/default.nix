@@ -56,32 +56,9 @@
   services.grafana.settings.server.domain = "grafana.sciyoshi.com";
   homelab.monitoring = {
     tailnetIP = "100.102.219.23";
+    cominPeers = [ "scilo" ];
     emailFrom = config.services.tranquil-pds.settings.email.from_address;
   };
-  services.prometheus.scrapeConfigs =
-    let
-      local = port: {
-        targets = [ "127.0.0.1:${toString port}" ];
-        labels.host = config.networking.hostName;
-      };
-      cominPort = config.services.comin.exporter.port;
-    in
-    [
-      {
-        job_name = "comin";
-        static_configs = [
-          (local cominPort)
-          {
-            targets = [ "scilo:${toString cominPort}" ];
-            labels.host = "scilo";
-          }
-        ];
-      }
-      {
-        job_name = "node";
-        static_configs = [ (local config.services.prometheus.exporters.node.port) ];
-      }
-    ];
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];

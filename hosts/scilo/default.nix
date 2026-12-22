@@ -4,9 +4,6 @@
   lib,
   ...
 }:
-let
-  cominPort = config.services.comin.exporter.port;
-in
 {
   imports = [
     ./hardware.nix
@@ -59,7 +56,6 @@ in
       "/etc/nixos"
       "/var/log"
       "/var/lib/nixos"
-      "/var/lib/comin"
       "/var/lib/tailscale"
       "/var/lib/transmission"
       "/var/lib/samba"
@@ -98,17 +94,7 @@ in
 
   services.comin.machineId = "a7619247e32e4b82adaed24e0dfbd57e";
 
-  # Keep Comin on loopback so it can start before Tailscale has an address.
-  systemd.sockets.comin-metrics = {
-    wantedBy = [ "sockets.target" ];
-    listenStreams = [ "100.114.10.116:${toString cominPort}" ];
-    socketConfig.FreeBind = true;
-  };
-  systemd.services.comin-metrics.serviceConfig = {
-    DynamicUser = true;
-    ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${toString cominPort}";
-  };
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cominPort ];
+  homelab.comin.metricsTailnetIP = "100.114.10.116";
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";
