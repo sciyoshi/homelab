@@ -30,6 +30,14 @@
     nix-ai-tools = {
       url = "github:numtide/llm-agents.nix";
     };
+    eufy-security = {
+      url = "github:fuatakgun/eufy_security";
+      flake = false;
+    };
+    eufy-security-ws = {
+      url = "github:bropat/eufy-security-ws";
+      flake = false;
+    };
   };
 
   outputs =

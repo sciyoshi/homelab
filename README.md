@@ -249,8 +249,13 @@ References: [OpenThread Border Router integration](https://www.home-assistant.io
 ## Eufy Security on sci
 
 Home Assistant's Eufy Security integration and the `eufy-security-ws` bridge
-are pinned in `overlays/eufy-security.nix`; HACS is not needed. The native bridge
-listens on `127.0.0.1:3000`, with go2rtc on `127.0.0.1:1984` (API) and
+follow their upstream default branches through `flake.lock`. Run
+`nix flake update eufy-security eufy-security-ws` to update just these inputs.
+The overlay builds both packages from their upstream manifests and the bridge's
+`package-lock.json`. HACS is unnecessary.
+
+The native bridge listens on `127.0.0.1:3000`, with go2rtc on
+`127.0.0.1:1984` (API) and
 `127.0.0.1:8554` (RTSP). Home Assistant handles access from browsers.
 
 Create a separate Eufy account, share the home/devices with it with admin access,

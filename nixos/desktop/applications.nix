@@ -8,7 +8,6 @@
 {
   nixpkgs.overlays = [
     (import ../../overlays/herdr-app.nix inputs.nix-ai-tools)
-    (import ../../overlays/chatgpt.nix)
   ];
 
   environment.systemPackages =

@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -9,7 +10,7 @@ let
 in
 {
   nixpkgs.overlays = [
-    (import ../../../overlays/eufy-security.nix)
+    (import ../../../overlays/eufy-security.nix inputs)
   ];
 
   services.home-assistant.customComponents = [ pkgs.home-assistant-custom-components.eufy_security ];

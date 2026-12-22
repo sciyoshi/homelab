@@ -20,7 +20,6 @@
 
   nixpkgs.overlays = [
     (import ../../overlays/filebot)
-    (import ../../overlays/pgvecto-rs.nix)
     (import ../../overlays/rumqttd.nix)
   ];
 

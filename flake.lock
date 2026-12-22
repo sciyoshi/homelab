@@ -180,6 +180,38 @@
         "type": "github"
       }
     },
+    "eufy-security": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797169057,
+        "narHash": "sha256-Q5dnW/sba5PjEOxW/3sU4uVRLDfs7knJ2LR4yslpov8=",
+        "owner": "fuatakgun",
+        "repo": "eufy_security",
+        "rev": "ce4b4158155948bd79882fc4866a7ca1a2bf2985",
+        "type": "github"
+      },
+      "original": {
+        "owner": "fuatakgun",
+        "repo": "eufy_security",
+        "type": "github"
+      }
+    },
+    "eufy-security-ws": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789216429,
+        "narHash": "sha256-JuhGZ/7eoyRezlRBKwbxftuCuovzjLsIClhPgqh+6Tc=",
+        "owner": "bropat",
+        "repo": "eufy-security-ws",
+        "rev": "0bfce386045e2542da60e80c224e87998f60d3a9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bropat",
+        "repo": "eufy-security-ws",
+        "type": "github"
+      }
+    },
     "fenix": {
       "inputs": {
         "nixpkgs": [
@@ -695,6 +727,8 @@
         "darwin": "darwin",
         "determinate": "determinate",
         "disko": "disko",
+        "eufy-security": "eufy-security",
+        "eufy-security-ws": "eufy-security-ws",
         "flake-utils": "flake-utils",
         "flox": "flox",
         "home-manager": "home-manager",
