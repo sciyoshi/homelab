@@ -21,16 +21,7 @@ in
   };
 
   config = {
-    nixpkgs.config.permittedInsecurePackages = [
-      "nodejs-16.20.0"
-    ];
-
-    # nixpkgs.overlays = [
-    #   (import ../../overlays/mysql80.nix)
-    # ];
-
     environment.systemPackages = [
-      pkgs.python313
       # Lima manages standalone VMs; Colima manages the container VM.
       # docker-client includes Compose and Buildx.
       pkgs.lima
@@ -40,9 +31,7 @@ in
       pkgs.podman
       pkgs.podman-compose
       inputs.flox.packages.${pkgs.stdenv.hostPlatform.system}.default
-      # pkgs.mysql80
       pkgs.apacheKafka
-      pkgs.python311Packages.supervisor
       pkgs.bun
       pkgs.just
       pkgs.process-compose
