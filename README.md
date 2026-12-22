@@ -953,10 +953,11 @@ up to 30 days of history with a 1 GB retention target. Alertmanager sends
 failures and recoveries to the ACME contact through [Resend SMTP](https://resend.com/docs/send-with-smtp)
 using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
 
-- Comin alerts cover failed evaluations, builds and activations, and GitHub
-  fetch failures lasting 15 minutes. Check `comin status` and
-  `journalctl -u comin`. The dashboard shows the last observed commit and
-  status. Short-lived changes between scrapes can be missed.
+- Comin alerts cover failed evaluations, builds and activations on koi and
+  scilo, and GitHub fetch failures lasting 15 minutes. Check `comin status`
+  and `journalctl -u comin` on the affected host. The dashboard shows each
+  host's last observed commit and status. Short-lived changes between
+  scrapes can be missed.
 - A failed PostgreSQL dump or Rustic upload raises an alert. A missing or
   stale success timestamp also raises one after 90 minutes. The timestamp
   tracks successful completion of the hourly job. Use the
@@ -965,8 +966,13 @@ using the existing `resend_api_key`. Unresolved alerts repeat every 12 hours.
   This setup cannot send email while Koi or its notification path is down.
 
 Caddy binds Grafana to `100.102.219.23:443` and the PDS to the public
-addresses. Prometheus, Alertmanager, the exporters and Grafana's backend
-listen on loopback. In Cloudflare, maintain the DNS-only A record for
+addresses. Koi's Prometheus, Alertmanager, exporters and Grafana backend
+listen on loopback. Prometheus also scrapes `http://scilo:4243/metrics`
+over Tailscale. Scilo's `comin-metrics.socket` forwards connections from
+the tailnet to the local Comin exporter. If scilo's Tailscale IPv4 address
+changes, update the socket address in `hosts/scilo/default.nix`.
+
+In Cloudflare, maintain the DNS-only A record for
 `grafana.sciyoshi.com` manually. It should point to `100.102.219.23`.
 The name and IP are public. Access requires the tailnet. NixOS ACME
 manages the temporary DNS-01 TXT records for certificate renewal.
@@ -977,6 +983,7 @@ the targets and alerts on Koi.
 ```sh
 getent ahostsv4 grafana.sciyoshi.com
 curl -fsS https://grafana.sciyoshi.com/api/health
+curl -fsS http://scilo:4243/metrics | grep '^comin_deployment_info'
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/targets' | jq '.data.activeTargets[] | [.scrapeUrl,.health,.lastError]'
 ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.alerts'
 ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'

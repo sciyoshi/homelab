@@ -51,7 +51,7 @@ let
   age = ''time() - rustic_last_success_timestamp_seconds{backup="tranquil-pds"}'';
   deployment = ''label_replace((comin_deployment_info{status="failed"} * 2) or comin_deployment_info, "revision", "$1", "commit_id", "(.{8}).*")'';
   # Keep the status and commit labels, with failures above the red threshold.
-  activation = query "A" deployment "{{status}} · {{revision}}";
+  activation = query "A" deployment "{{host}} · {{status}} · {{revision}}";
 in
 {
   uid = "deployments-backups";
@@ -122,7 +122,7 @@ in
         w = 12;
         h = 8;
       };
-      targets = [ (query "A" ''ALERTS{alertstate="firing"}'' "{{alertname}} {{name}} {{job}}") ];
+      targets = [ (query "A" ''ALERTS{alertstate="firing"}'' "{{host}} {{alertname}} {{name}} {{job}}") ];
       fieldConfig.defaults = {
         color = {
           mode = "fixed";

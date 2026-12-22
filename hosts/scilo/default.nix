@@ -4,6 +4,9 @@
   lib,
   ...
 }:
+let
+  cominPort = config.services.comin.exporter.port;
+in
 {
   imports = [
     ./hardware.nix
@@ -94,6 +97,18 @@
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   services.comin.machineId = "a7619247e32e4b82adaed24e0dfbd57e";
+
+  # Keep Comin on loopback so it can start before Tailscale has an address.
+  systemd.sockets.comin-metrics = {
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "100.114.10.116:${toString cominPort}" ];
+    socketConfig.FreeBind = true;
+  };
+  systemd.services.comin-metrics.serviceConfig = {
+    DynamicUser = true;
+    ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${toString cominPort}";
+  };
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cominPort ];
 
   networking.hostName = "scilo"; # Define your hostname.
   networking.hostId = "a7619247";

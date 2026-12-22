@@ -59,20 +59,29 @@
     emailFrom = config.services.tranquil-pds.settings.email.from_address;
   };
   services.prometheus.scrapeConfigs =
-    lib.mapAttrsToList
-      (job_name: port: {
-        inherit job_name;
+    let
+      local = port: {
+        targets = [ "127.0.0.1:${toString port}" ];
+        labels.host = config.networking.hostName;
+      };
+      cominPort = config.services.comin.exporter.port;
+    in
+    [
+      {
+        job_name = "comin";
         static_configs = [
+          (local cominPort)
           {
-            targets = [ "127.0.0.1:${toString port}" ];
-            labels.host = config.networking.hostName;
+            targets = [ "scilo:${toString cominPort}" ];
+            labels.host = "scilo";
           }
         ];
-      })
+      }
       {
-        comin = config.services.comin.exporter.port;
-        node = config.services.prometheus.exporters.node.port;
-      };
+        job_name = "node";
+        static_configs = [ (local config.services.prometheus.exporters.node.port) ];
+      }
+    ];
 
   # SSH forwards Ghostty's TERM; shells and TUIs need its terminal definition.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];
