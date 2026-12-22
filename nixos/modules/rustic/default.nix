@@ -34,16 +34,28 @@ let
         default = [ ];
         description = "Optional Rustic --glob patterns for files under the source paths.";
       };
-      schedule = mkOption {
-        type = types.str;
-        description = "systemd calendar expression for this job.";
+      # One schedule drives both the systemd calendar and the alert deadline.
+      minute = mkOption {
+        type = types.ints.between 0 59;
+        default = 0;
+        description = "Minute of the hour at which to run.";
+      };
+      hour = mkOption {
+        type = types.nullOr (types.ints.between 0 23);
+        default = null;
+        description = "Local hour for a daily backup. Omit for an hourly backup.";
+      };
+      extraUnits = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Additional systemd services to monitor for failures, without .service.";
       };
     };
   };
 
   # A job name is also its snapshot label. Submit all absolute paths in one
-  # snapshot so recovery can use a single ID. Keep the expected jobs in
-  # services/monitoring/backup-targets.nix in sync when renaming or moving one.
+  # snapshot so recovery can use a single ID.
+  pad = n: lib.fixedWidthString 2 "0" (toString n);
   backupService =
     name: job:
     let
@@ -54,7 +66,11 @@ let
     in
     lib.nameValuePair "rustic-${name}" {
       description = "Back up ${name} to Rustic repository ${job.repository}";
-      startAt = job.schedule;
+      startAt =
+        if job.hour == null && job.minute == 0 then
+          "hourly"
+        else
+          "*-*-* ${if job.hour == null then "*" else pad job.hour}:${pad job.minute}:00";
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
       unitConfig.RequiresMountsFor = job.paths;

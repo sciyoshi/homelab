@@ -2,8 +2,8 @@
 
 Run recovery commands on `sci` from the checkout root. Keep restored data
 private and test in isolation. Use [monitoring](monitoring.md) to investigate
-missed jobs and update alert coverage whenever you change a
-[scheduled job](../nixos/modules/rustic/default.nix).
+missed jobs. Each [scheduled job](../nixos/modules/rustic/default.nix)
+automatically supplies its alert and dashboard configuration.
 
 | Host | Snapshot label | Restore procedure |
 | --- | --- | --- |

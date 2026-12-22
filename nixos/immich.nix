@@ -34,7 +34,7 @@ in
   # Keep the nightly local dump of all databases independent.
   homelab.rustic.backups.immich = {
     repository = "primary";
-    schedule = "*-*-* *:10:00";
+    minute = 10;
     paths = [
       dump
       "${photosLocation}/profile"
@@ -60,7 +60,8 @@ in
 
   homelab.rustic.backups.immich-media = {
     repository = "archive";
-    schedule = "*-*-* 03:10:00";
+    hour = 3;
+    minute = 10;
     paths = [
       "${photosLocation}/library"
       "${photosLocation}/upload"

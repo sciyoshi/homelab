@@ -81,9 +81,9 @@ in
       unit = "s";
       thresholds = thresholds backups.hourlySeconds;
     })
-    (stat 7 "Immich archive" 17 4 (query "A" backups.archiveAge "") {
+    (stat 7 "Daily OVH backups" 17 4 (query "A" backups.dailyAge "{{host}} · {{backup}}") {
       unit = "s";
-      thresholds = thresholds backups.archiveSeconds;
+      thresholds = thresholds backups.dailySeconds;
     })
     (stat 3 "Firing alerts" 21 3 (query "A" ''count(ALERTS{alertstate="firing"}) or vector(0)'' "") {
       thresholds = thresholds 1;

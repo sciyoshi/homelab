@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -18,7 +19,16 @@ let
       labels.host = host;
     }) config.homelab.monitoring.peers;
   };
-  backups = import ./backup-targets.nix pkgs;
+  # Only the monitoring server reads peer jobs. Exporters use their local jobs.
+  peers = lib.genAttrs config.homelab.monitoring.peers (
+    host: inputs.self.nixosConfigurations.${host}.config.homelab.rustic.backups or { }
+  );
+  backups = import ./backup-targets.nix pkgs (
+    peers
+    // {
+      ${config.networking.hostName} = config.homelab.rustic.backups or { };
+    }
+  );
   dashboard = import ./dashboard.nix backups;
   hosts = import ./hosts.nix;
   dashboards = pkgs.linkFarm "grafana-dashboards" (

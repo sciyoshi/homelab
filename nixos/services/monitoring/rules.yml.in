@@ -25,15 +25,15 @@ groups:
           summary: Comin cannot fetch the GitHub repository
 
       - alert: BackupFailed
-        expr: node_systemd_unit_state{job="node",name=~@hourlyUnits@,state="failed"} == 1
+        expr: @failed@
         annotations:
-          summary: 'Hourly OVH backup failed in {{ $labels.name }}'
+          summary: 'OVH backup failed in {{ $labels.name }}'
           description: Check the failed unit journal before retrying the Rustic service.
 
       - alert: BackupStale
-        expr: @hourlyAge@ > @hourlySeconds@
+        expr: (@hourlyAge@ > @hourlySeconds@) or (@dailyAge@ > @dailySeconds@)
         annotations:
-          summary: 'No successful {{ $labels.backup }} backup to OVH for over @hourlyMinutes@ minutes'
+          summary: 'Overdue {{ $labels.backup }} backup to OVH'
 
       - alert: BackupTimestampMissing
         expr: @hourlyMissing@
@@ -42,22 +42,12 @@ groups:
           summary: 'No {{ $labels.backup }} backup timestamp'
           description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
-      - alert: ImmichArchiveFailed
-        expr: node_systemd_unit_state{job="node",host="@archiveHost@",name="rustic-@archiveName@.service",state="failed"} == 1
+      - alert: DailyBackupTimestampMissing
+        expr: @dailyMissing@
+        for: @dailyHours@h
         annotations:
-          summary: Immich media backup to OVH failed
-          description: Check the media mount and the rustic-immich and rustic-@archiveName@ journals.
-
-      - alert: ImmichArchiveStale
-        expr: @archiveAge@ > @archiveSeconds@
-        annotations:
-          summary: No successful Immich media backup to OVH for over @archiveHours@ hours
-
-      - alert: ImmichArchiveMissing
-        expr: @archiveMissing@
-        for: @archiveHours@h
-        annotations:
-          summary: No Immich media backup timestamp for @archiveHours@ hours
+          summary: 'No {{ $labels.backup }} backup timestamp'
+          description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
       - alert: HostUnreachable
         expr: max by (host) (up{job=~"node|comin",host!=""}) == 0

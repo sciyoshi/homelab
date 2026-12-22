@@ -4,8 +4,20 @@
   darwin,
 }:
 let
+  inherit (nixpkgs) lib;
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
-  backups = import ../nixos/services/monitoring/backup-targets.nix pkgs;
+  monitoring = nixos.configurations.koi.config;
+  # Deliberately reuse a label across hosts with different schedules.
+  testBackups = import ../nixos/services/monitoring/backup-targets.nix pkgs {
+    alpha.shared = {
+      hour = null;
+      extraUnits = [ "dump" ];
+    };
+    beta.shared = {
+      hour = 3;
+      extraUnits = [ ];
+    };
+  };
   linux =
     profile:
     nixos.mkHost {
@@ -81,23 +93,34 @@ in
 
   x86_64-linux.backup-coverage =
     let
-      inherit (pkgs) lib;
-      configured = lib.concatMap (
+      scraped = [ monitoring.networking.hostName ] ++ monitoring.homelab.monitoring.peers;
+      covered =
         host:
         let
           inherit (host) config;
           jobs = config.homelab.rustic.backups or { };
+          node = config.services.prometheus.exporters.node;
         in
-        map (name: "${config.networking.hostName}/${name}") (builtins.attrNames jobs)
-      ) (builtins.attrValues nixos.configurations);
-      monitored = map (job: "${job.host}/${job.name}") backups.jobs;
+        jobs == { }
+        || (
+          builtins.elem config.networking.hostName scraped
+          && node.enable
+          && builtins.elem "textfile" node.enabledCollectors
+          && builtins.elem "systemd" node.enabledCollectors
+          && lib.all (job: lib.all (unit: builtins.hasAttr unit config.systemd.services) job.extraUnits) (
+            builtins.attrValues jobs
+          )
+        );
     in
-    assert lib.assertMsg (lib.sort builtins.lessThan configured == lib.sort builtins.lessThan monitored)
-      "Rustic jobs (${lib.concatStringsSep ", " configured}) differ from backup targets (${lib.concatStringsSep ", " monitored})";
+    assert lib.all (
+      host:
+      lib.assertMsg (covered host) "Check backup monitoring, scrape targets and prerequisite units on ${host.config.networking.hostName}"
+    ) (builtins.attrValues nixos.configurations);
     pkgs.writeText "backup-coverage" "ok";
 
   x86_64-linux.monitoring-rules = pkgs.runCommand "monitoring-rules" { } ''
-    ln -s ${backups.rules} rules.yml
+    ${pkgs.prometheus.cli}/bin/promtool check rules --lint-fatal ${lib.concatStringsSep " " monitoring.services.prometheus.ruleFiles}
+    ln -s ${testBackups.rules} rules.yml
     cp ${../nixos/services/monitoring/rules.test.yml} rules.test.yml
     ${pkgs.prometheus.cli}/bin/promtool test rules rules.test.yml
     touch "$out"

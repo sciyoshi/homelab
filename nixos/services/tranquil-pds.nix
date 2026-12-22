@@ -64,7 +64,7 @@ in
   # so a blob deleted after pg_dump can be missing when Rustic reads the files.
   homelab.rustic.backups.tranquil-pds = {
     repository = "primary";
-    schedule = "hourly";
+    extraUnits = [ dumpUnit ];
     paths = [
       dump
       pds.dataDir

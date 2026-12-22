@@ -29,7 +29,7 @@ Unresolved alerts repeat every 12 hours.
   scrapes can be missed.
 - Failed database copies and Rustic uploads raise alerts. Missing or stale
   success timestamps alert after 90 minutes for hourly jobs and 36 hours
-  for the daily Immich archive. Verify OVH data with the
+  for daily jobs. Verify OVH data with the
   [PDS](backups.md#verify-a-pds-restore-on-sci), [Vaultwarden](backups.md#verify-a-vaultwarden-restore-on-sci)
   and [Immich](backups.md#verify-an-immich-restore) restore checks.
 - Less than 10% available disk space for 15 minutes alerts on writable
@@ -77,12 +77,22 @@ To add a NixOS host running Comin, import
 `homelab.monitoring.exporterIP` to its Tailscale IPv4 address and add its
 MagicDNS name to `homelab.monitoring.peers` on Koi.
 
-When adding, moving or retiring a Rustic job, update
-[the backup targets](../nixos/services/monitoring/backup-targets.nix) and the
-[alert tests](../nixos/services/monitoring/rules.test.yml). The targets supply the
-exporter unit filters, Prometheus alerts and Grafana thresholds. On x86_64
-Linux, `nix flake check --no-build` compares the expected host and job names
-with the Rustic jobs configured across all NixOS hosts.
+Declare each backup once under `homelab.rustic.backups.<label>` in the
+host or its service module. Set `minute` for an hourly run (default 0).
+Set `hour` as well for a daily run. List prerequisite services whose
+failures should alert in `extraUnits`, without the `.service` suffix.
+See [Tranquil](../nixos/services/tranquil-pds.nix) for a database dump and
+[Immich](../nixos/immich.nix) for both schedules.
+
+Each host exports its own service states and success timestamps. Koi
+[generates the monitoring rules](../nixos/services/monitoring/backup-targets.nix)
+and Grafana queries from the jobs configured on itself and its peers.
+Each host and label gets a missing-timestamp check even before its first
+successful run. Removing the job from Nix also removes that expectation.
+Deploy Koi as well as the backup host when changing the monitored jobs.
+
+On x86_64 Linux, `nix flake check --no-build` checks that backup hosts are
+scraped, their collectors are enabled and the extra services exist.
 
 To run the rendered alert tests alone on x86_64 Linux without sending email, use
 `nix build --no-link -L .#checks.x86_64-linux.monitoring-rules`.

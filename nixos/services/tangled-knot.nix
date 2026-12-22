@@ -83,7 +83,6 @@ in
 
   homelab.rustic.backups.tangled-knot = {
     repository = "primary";
-    schedule = "hourly";
     paths = [ knot.stateDir ];
   };
 

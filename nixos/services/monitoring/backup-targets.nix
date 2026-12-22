@@ -1,69 +1,63 @@
-pkgs:
+pkgs: jobsByHost:
 let
   inherit (pkgs) lib;
-  # Keep expectations independent of the jobs so a removed job cannot silently
-  # drop its missing-timestamp alert. The flake checks compare both lists.
+  jobs = lib.concatLists (
+    lib.mapAttrsToList (
+      host:
+      lib.mapAttrsToList (
+        name: job: {
+          inherit host name;
+          daily = job.hour != null;
+          units = [ "rustic-${name}" ] ++ job.extraUnits;
+        }
+      )
+    ) jobsByHost
+  );
+  unitPattern =
+    targets:
+    "(${
+      lib.concatMapStringsSep "|" lib.escapeRegex (lib.concatMap (job: job.units) targets)
+    })[.]service";
+
+  # Match both labels even when hosts reuse a snapshot label on different schedules.
+  series = job: ''rustic_last_success_timestamp_seconds{host="${job.host}",backup="${job.name}"}'';
+  union =
+    select: targets:
+    if targets == [ ] then "vector(0) > 0" else lib.concatMapStringsSep " or " select targets;
+  age = targets: "time() - (${union series targets})";
+  missing = union (job: "absent(${series job})");
+  failed =
+    job:
+    ''node_systemd_unit_state{job="node",host="${job.host}",name=~${
+      builtins.toJSON (unitPattern [ job ])
+    },state="failed"} == 1'';
+
+  hourly = builtins.filter (job: !job.daily) jobs;
+  daily = builtins.filter (job: job.daily) jobs;
   hourlyMinutes = 90;
-  hourly = [
-    {
-      host = "koi";
-      name = "tranquil-pds";
-      extraUnits = [ "postgresqlBackup-tranquil-pds" ];
-    }
-    {
-      host = "koi";
-      name = "tangled-knot";
-    }
-    {
-      host = "scilo";
-      name = "immich";
-    }
-    {
-      host = "scilo";
-      name = "vaultwarden";
-    }
-  ];
-  archiveHours = 36;
-  archive = {
-    host = "scilo";
-    name = "immich-media";
-  };
-
-  jobs = hourly ++ [ archive ];
-  pattern = names: lib.concatMapStringsSep "|" lib.escapeRegex names;
-  units = job: [ "rustic-${job.name}" ] ++ (job.extraUnits or [ ]);
-  unitPattern = targets: "(${pattern (lib.concatMap units targets)})[.]service";
-
-  timestamp = "rustic_last_success_timestamp_seconds";
-  # absent() needs an exact label pair for every expected series.
-  series = job: ''${timestamp}{host="${job.host}",backup="${job.name}"}'';
-  hourlyAge = "time() - ${timestamp}{backup=~${
-    builtins.toJSON (pattern (map (job: job.name) hourly))
-  }}";
-  archiveAge = "time() - ${series archive}";
+  dailyHours = 36;
   hourlySeconds = hourlyMinutes * 60;
-  archiveSeconds = archiveHours * 3600;
+  dailySeconds = dailyHours * 3600;
+  hourlyAge = age hourly;
+  dailyAge = age daily;
 in
 {
   inherit
-    jobs
     hourlyAge
-    archiveAge
+    dailyAge
     hourlySeconds
-    archiveSeconds
+    dailySeconds
     ;
-  unitsFor = host: unitPattern (builtins.filter (job: job.host == host) jobs);
+  unitPattern = unitPattern jobs;
 
   rules = pkgs.replaceVars ./rules.yml.in {
-    inherit hourlyAge archiveAge;
-    hourlyUnits = builtins.toJSON (unitPattern hourly);
-    hourlyMissing = lib.concatMapStringsSep " or " (job: "absent(${series job})") hourly;
+    inherit hourlyAge dailyAge;
+    failed = union failed jobs;
+    hourlyMissing = missing hourly;
+    dailyMissing = missing daily;
     hourlyMinutes = toString hourlyMinutes;
     hourlySeconds = toString hourlySeconds;
-    archiveHost = archive.host;
-    archiveName = archive.name;
-    archiveMissing = "absent(${series archive})";
-    archiveHours = toString archiveHours;
-    archiveSeconds = toString archiveSeconds;
+    dailyHours = toString dailyHours;
+    dailySeconds = toString dailySeconds;
   };
 }

@@ -7,7 +7,7 @@
 }:
 let
   backups = config.homelab.rustic.backups;
-  targets = import ./backup-targets.nix pkgs;
+  targets = import ./backup-targets.nix pkgs { ${config.networking.hostName} = backups; };
   metricsDir = "/var/lib/rustic-metrics";
 in
 {
@@ -17,7 +17,7 @@ in
       "textfile"
     ];
     extraFlags = [
-      "--collector.systemd.unit-include=^${targets.unitsFor config.networking.hostName}$"
+      "--collector.systemd.unit-include=^${targets.unitPattern}$"
       "--collector.textfile.directory=${metricsDir}"
     ];
   };

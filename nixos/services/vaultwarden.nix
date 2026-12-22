@@ -22,7 +22,6 @@ in
 
   homelab.rustic.backups.vaultwarden = {
     repository = "primary";
-    schedule = "hourly";
     paths = [
       snapshot
       attachments

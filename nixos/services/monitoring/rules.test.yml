@@ -25,34 +25,38 @@ tests:
   - name: Dump failure before Rustic starts and upload failure after retry
     interval: 30s
     input_series:
-      - series: 'node_systemd_unit_state{job="node",name="postgresqlBackup-tranquil-pds.service",state="failed"}'
+      - series: 'node_systemd_unit_state{job="node",host="alpha",name="dump.service",state="failed"}'
         values: '1 0 0'
-      - series: 'node_systemd_unit_state{job="node",name="rustic-tranquil-pds.service",state="failed"}'
+      - series: 'node_systemd_unit_state{job="node",host="alpha",name="rustic-shared.service",state="failed"}'
         values: '0 1 0'
+      - series: 'node_systemd_unit_state{job="node",host="beta",name="dump.service",state="failed"}'
+        values: '1 1 1'
     alert_rule_test:
       - eval_time: 0m
         alertname: BackupFailed
         exp_alerts:
-          - exp_labels: {job: node, name: postgresqlBackup-tranquil-pds.service, state: failed}
+          - exp_labels: {host: alpha, job: node, name: dump.service, state: failed}
             exp_annotations:
-              summary: Hourly OVH backup failed in postgresqlBackup-tranquil-pds.service
+              summary: OVH backup failed in dump.service
               description: Check the failed unit journal before retrying the Rustic service.
       - eval_time: 30s
         alertname: BackupFailed
         exp_alerts:
-          - exp_labels: {job: node, name: rustic-tranquil-pds.service, state: failed}
+          - exp_labels: {host: alpha, job: node, name: rustic-shared.service, state: failed}
             exp_annotations:
-              summary: Hourly OVH backup failed in rustic-tranquil-pds.service
+              summary: OVH backup failed in rustic-shared.service
               description: Check the failed unit journal before retrying the Rustic service.
       - eval_time: 1m
         alertname: BackupFailed
         exp_alerts: []
 
-  - name: Missed hourly run and successful retry
+  - name: The same label has independent hourly and daily deadlines
     interval: 1m
     input_series:
-      - series: 'rustic_last_success_timestamp_seconds{backup="tranquil-pds"}'
-        values: '0+0x91 5520'
+      - series: 'rustic_last_success_timestamp_seconds{host="alpha",backup="shared"}'
+        values: '0+0x91 5520+60x2070'
+      - series: 'rustic_last_success_timestamp_seconds{host="beta",backup="shared"}'
+        values: '0+0x2161 129720'
     alert_rule_test:
       - eval_time: 90m
         alertname: BackupStale
@@ -60,48 +64,30 @@ tests:
       - eval_time: 91m
         alertname: BackupStale
         exp_alerts:
-          - exp_labels: {backup: tranquil-pds}
+          - exp_labels: {host: alpha, backup: shared}
             exp_annotations:
-              summary: No successful tranquil-pds backup to OVH for over 90 minutes
+              summary: Overdue shared backup to OVH
       - eval_time: 92m
         alertname: BackupStale
         exp_alerts: []
+      - eval_time: 36h
+        alertname: BackupStale
+        exp_alerts: []
+      - eval_time: 2161m
+        alertname: BackupStale
+        exp_alerts:
+          - exp_labels: {host: beta, backup: shared}
+            exp_annotations:
+              summary: Overdue shared backup to OVH
+      - eval_time: 2162m
+        alertname: BackupStale
+        exp_alerts: []
 
-  - name: Vaultwarden fails while Koi backups keep succeeding
+  - name: Missing hourly backup while the daily job succeeds
     interval: 1m
     input_series:
-      - series: 'node_systemd_unit_state{job="node",host="scilo",name="rustic-vaultwarden.service",state="failed"}'
-        values: '0+0x59 1+0x31 0'
-      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="vaultwarden"}'
-        values: '0+0x91 5520'
-      - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tranquil-pds"}'
-        values: '0+0x59 3600+0x32'
-      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="immich"}'
-        values: '0+0x59 3600+0x32'
-      - series: 'rustic_last_success_timestamp_seconds{host="koi",backup="tangled-knot"}'
-        values: '0+0x59 3600+0x32'
-    alert_rule_test:
-      - eval_time: 60m
-        alertname: BackupFailed
-        exp_alerts:
-          - exp_labels: {host: scilo, job: node, name: rustic-vaultwarden.service, state: failed}
-            exp_annotations:
-              summary: Hourly OVH backup failed in rustic-vaultwarden.service
-              description: Check the failed unit journal before retrying the Rustic service.
-      - eval_time: 91m
-        alertname: BackupStale
-        exp_alerts:
-          - exp_labels: {host: scilo, backup: vaultwarden}
-            exp_annotations:
-              summary: No successful vaultwarden backup to OVH for over 90 minutes
-      - eval_time: 92m
-        alertname: BackupStale
-        exp_alerts: []
-      - eval_time: 92m
-        alertname: BackupTimestampMissing
-        exp_alerts: []
-
-  - name: Allow time for the first hourly run
+      - series: 'rustic_last_success_timestamp_seconds{host="beta",backup="shared"}'
+        values: '0+60x90'
     alert_rule_test:
       - eval_time: 89m
         alertname: BackupTimestampMissing
@@ -109,65 +95,27 @@ tests:
       - eval_time: 90m
         alertname: BackupTimestampMissing
         exp_alerts:
-          - exp_labels: {host: koi, backup: tranquil-pds}
+          - exp_labels: {host: alpha, backup: shared}
             exp_annotations:
-              summary: No tranquil-pds backup timestamp
-              description: Check the Rustic timer, backup journals and node exporter textfile collector.
-          - exp_labels: {host: koi, backup: tangled-knot}
-            exp_annotations:
-              summary: No tangled-knot backup timestamp
-              description: Check the Rustic timer, backup journals and node exporter textfile collector.
-          - exp_labels: {host: scilo, backup: immich}
-            exp_annotations:
-              summary: No immich backup timestamp
-              description: Check the Rustic timer, backup journals and node exporter textfile collector.
-          - exp_labels: {host: scilo, backup: vaultwarden}
-            exp_annotations:
-              summary: No vaultwarden backup timestamp
+              summary: No shared backup timestamp
               description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
-  - name: Daily Immich media uses its own deadline
-    interval: 1h
+  - name: Missing daily backup while the hourly job succeeds
+    interval: 1m
     input_series:
-      - series: 'rustic_last_success_timestamp_seconds{host="scilo",backup="immich-media"}'
-        values: '0+0x37 136800'
-      - series: 'node_systemd_unit_state{job="node",host="scilo",name="rustic-immich-media.service",state="failed"}'
-        values: '0+0x23 1+0x13 0'
+      - series: 'rustic_last_success_timestamp_seconds{host="alpha",backup="shared"}'
+        values: '0+60x2160'
     alert_rule_test:
-      - eval_time: 24h
-        alertname: BackupStale
-        exp_alerts: []
-      - eval_time: 24h
-        alertname: ImmichArchiveFailed
-        exp_alerts:
-          - exp_labels: {job: node, host: scilo, name: rustic-immich-media.service, state: failed}
-            exp_annotations:
-              summary: Immich media backup to OVH failed
-              description: Check the media mount and the rustic-immich and rustic-immich-media journals.
-      - eval_time: 36h
-        alertname: ImmichArchiveStale
-        exp_alerts: []
-      - eval_time: 37h
-        alertname: ImmichArchiveStale
-        exp_alerts:
-          - exp_labels: {host: scilo, backup: immich-media}
-            exp_annotations:
-              summary: No successful Immich media backup to OVH for over 36 hours
-      - eval_time: 38h
-        alertname: ImmichArchiveStale
-        exp_alerts: []
-
-  - name: Missing Immich media timestamp
-    alert_rule_test:
-      - eval_time: 35h
-        alertname: ImmichArchiveMissing
+      - eval_time: 2159m
+        alertname: DailyBackupTimestampMissing
         exp_alerts: []
       - eval_time: 36h
-        alertname: ImmichArchiveMissing
+        alertname: DailyBackupTimestampMissing
         exp_alerts:
-          - exp_labels: {host: scilo, backup: immich-media}
+          - exp_labels: {host: beta, backup: shared}
             exp_annotations:
-              summary: No Immich media backup timestamp for 36 hours
+              summary: No shared backup timestamp
+              description: Check the Rustic timer, backup journals and node exporter textfile collector.
 
   - name: Separate a single exporter failure from losing both exporters
     interval: 1m
