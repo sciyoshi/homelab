@@ -2,13 +2,15 @@
   virtualisation.oci-containers.containers = {
     frigate = {
       image = "ghcr.io/blakeblackshear/frigate:stable";
+      pull = "always";
+      privileged = true;
+      devices = [
+        "/dev/bus/usb:/dev/bus/usb"
+        "nvidia.com/gpu=all"
+      ];
       extraOptions = [
-        "--pull=always"
         "--shm-size=512m"
-        "--device=/dev/bus/usb:/dev/bus/usb"
-        "--device=nvidia.com/gpu=all"
         "--mount=type=tmpfs,target=/tmp/cache,tmpfs-size=1000000000"
-        "--privileged"
       ];
 
       volumes = [
@@ -27,8 +29,6 @@
         "8555:8555/tcp"
         "8555:8555/udp"
       ];
-
-      autoStart = true;
     };
   };
 }

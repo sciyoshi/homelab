@@ -3,14 +3,27 @@ let
   photosLocation = "/media/data/immich";
   postgres = config.services.postgresql.package;
   dump = "/run/rustic-immich/immich.dump";
-  environment = {
-    DB_HOSTNAME = "host.docker.internal";
-    DB_USERNAME = "immich";
-    DB_DATABASE_NAME = "immich";
-    DB_PASSWORD = "immich";
-    IMMICH_SERVER_URL = "http://immich_server:2283";
-    IMMICH_MACHINE_LEARNING_URL = "http://immich_machine_learning:3003";
-    REDIS_HOSTNAME = "host.docker.internal";
+  bridge = "immich-bridge";
+  inherit (config.virtualisation.oci-containers) containers;
+  needsBridge = {
+    requires = [ "init-immich-network.service" ];
+    after = [ "init-immich-network.service" ];
+  };
+  common = {
+    networks = [ bridge ];
+    extraOptions = [ "--add-host=host.docker.internal:host-gateway" ];
+    pull = "always";
+    volumes = [ "${photosLocation}:/usr/src/app/upload" ];
+    environmentFiles = [ config.sops.templates.immich_env.path ];
+    environment = {
+      DB_HOSTNAME = "host.docker.internal";
+      DB_USERNAME = "immich";
+      DB_DATABASE_NAME = "immich";
+      DB_PASSWORD = "immich";
+      IMMICH_SERVER_URL = "http://immich_server:2283";
+      IMMICH_MACHINE_LEARNING_URL = "http://immich_machine_learning:3003";
+      REDIS_HOSTNAME = "host.docker.internal";
+    };
   };
 in
 {
@@ -76,60 +89,27 @@ in
   };
 
   virtualisation.oci-containers.containers = {
-    immich_server = {
+    immich_server = common // {
       image = "ghcr.io/immich-app/immich-server:release";
-      extraOptions = [
-        "--network=immich-bridge"
-        "--add-host=host.docker.internal:host-gateway"
-        "--pull=always"
-      ];
-
-      volumes = [
-        "${photosLocation}:/usr/src/app/upload"
-      ];
-
-      environmentFiles = [ "${config.sops.templates.immich_env.path}" ];
-      environment = environment;
-
       ports = [ "2283:2283" ];
-
-      autoStart = true;
     };
 
-    immich_machine_learning = {
+    immich_machine_learning = common // {
       image = "ghcr.io/immich-app/immich-machine-learning:release";
-      extraOptions = [
-        "--network=immich-bridge"
-        "--add-host=host.docker.internal:host-gateway"
-        "--pull=always"
-      ];
-
-      environmentFiles = [ "${config.sops.templates.immich_env.path}" ];
-      environment = environment;
-
-      volumes = [
-        "${photosLocation}:/usr/src/app/upload"
-        "model-cache:/cache"
-      ];
-
-      autoStart = true;
+      volumes = common.volumes ++ [ "model-cache:/cache" ];
     };
   };
 
+  systemd.services.${containers.immich_server.serviceName} = needsBridge;
+  systemd.services.${containers.immich_machine_learning.serviceName} = needsBridge;
   systemd.services.init-immich-network = {
-    description = "Create the network bridge for immich.";
+    description = "Create the Immich network bridge";
     after = [ "network.target" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig.Type = "oneshot";
-    script = ''
-      # Put a true at the end to prevent getting non-zero return code, which will
-      # crash the whole service.
-      check=$(${pkgs.podman}/bin/podman network ls | grep "immich-bridge" || true)
-      if [ -z "$check" ];
-        then ${pkgs.podman}/bin/podman network create immich-bridge
-        else echo "immich-bridge already exists in podman"
-      fi
-    '';
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${config.virtualisation.podman.package}/bin/podman network create --ignore ${bridge}";
+    };
   };
 
   services.nginx.virtualHosts."immich.sciyoshi.com" = {

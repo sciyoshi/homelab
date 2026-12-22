@@ -1,23 +1,20 @@
-{ pkgs, config, ... }:
 {
-  virtualisation.oci-containers = {
-    containers.homeassistant = {
-      volumes = [
-        "/var/lib/home-assistant:/config"
-        "/run/dbus:/run/dbus:ro"
-      ];
-      image = "ghcr.io/home-assistant/home-assistant:latest";
+  virtualisation.oci-containers.containers.homeassistant = {
+    volumes = [
+      "/var/lib/home-assistant:/config"
+      "/run/dbus:/run/dbus:ro"
+    ];
+    image = "ghcr.io/home-assistant/home-assistant:latest";
 
-      extraOptions = [
-        "--pull=always"
-        "--network=host"
-        "--cap-add=NET_ADMIN"
-        "--cap-add=NET_RAW"
-      ];
+    pull = "always";
+    networks = [ "host" ];
+    capabilities = {
+      NET_ADMIN = true;
+      NET_RAW = true;
+    };
 
-      environment = {
-        TZ = "America/Montreal";
-      };
+    environment = {
+      TZ = "America/Montreal";
     };
   };
 

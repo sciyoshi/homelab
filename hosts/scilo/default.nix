@@ -160,9 +160,9 @@
 
   virtualisation.oci-containers.containers.zigbee2mqtt = {
     image = "koenkk/zigbee2mqtt:latest";
-    extraOptions = [
-      "--pull=always"
-      "--device=/dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_9a9e953ad1dbed11bfcbe92d62c613ac-if00-port0"
+    pull = "always";
+    devices = [
+      "/dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_9a9e953ad1dbed11bfcbe92d62c613ac-if00-port0"
     ];
     volumes = [
       "/run/udev:/run/udev:ro"
@@ -173,7 +173,6 @@
       TZ = "America/Montreal";
     };
     ports = [ "8080:8080/tcp" ];
-    autoStart = true;
   };
 
   security.sudo.wheelNeedsPassword = false;
