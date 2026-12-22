@@ -33,8 +33,8 @@ Nix generations and deploy tooling.
 
 ```text
 flake.nix                  # inputs + outputs dispatcher
-CLEANUP.md                 # modularization plan and migration checks
 nix/
+  checks.nix               # isolated profiles and monitoring tests
   darwin.nix               # darwinConfigurations = { fellow-sci = ...; }
   nixos.nix                # nixosConfigurations
   home-manager.nix         # NixOS, Darwin and standalone Ubuntu/WSL2 integration
@@ -225,11 +225,19 @@ Other hosts still use manual rebuilds. See README for the Comin workflow.
 ## Before Finishing A Change
 
 1. `nixfmt` any Nix files you edited.
-2. Run `nix flake check --no-build` at minimum.
+2. Run `nix flake check --no-build` at minimum. Profile assertions run at
+   evaluation time. Run `nix flake check` on x86_64 Linux for Prometheus tests.
 3. For a host change, build that host's toplevel, or the Darwin equivalent.
 4. Stage only the files you meant to touch. `flake.lock` often tags along; call
    it out if it does.
 5. Commit with a conventional-commits message if the user asked for a commit.
+
+For shared refactors, compare affected system and Home Manager derivation
+paths to the previous revision with the same lock file. Investigate changes
+with `nix store diff-closures` on built outputs and compare evaluated units,
+mounts, firewall rules and activation scripts as applicable. Keep incomplete
+work off Comin branches. Verify initrd changes with an approved reboot and
+recovery test, keeping a known good generation available.
 
 Do not deploy remote hosts or run `darwin-rebuild switch` / `nixos-rebuild
 switch` without explicit user approval. Those are side-effectful and the user

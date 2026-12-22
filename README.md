@@ -30,8 +30,8 @@ There is also a standalone Home Manager output:
 
 ```text
 flake.nix                  # inputs and output dispatcher
-CLEANUP.md                 # modularization plan and migration checks
 nix/
+  checks.nix               # isolated profiles and monitoring tests
   darwin.nix               # darwinConfigurations
   nixos.nix                # nixosConfigurations
   home-manager.nix         # NixOS, Darwin and standalone Ubuntu/WSL2 integration
@@ -826,10 +826,24 @@ Format Nix files:
 nixfmt <files...>
 ```
 
-Evaluate the flake:
+Evaluate the flake and run the checks for the current platform on a workstation.
+The [profile checks](nix/checks.nix) evaluate minimal hosts through the same
+constructors as the real machines. On x86_64 Linux they exercise the desktop
+and server profiles. On Apple Silicon they exercise the Darwin workstation.
+The full check on x86_64 Linux also runs the Prometheus alert tests.
 
 ```sh
 nix flake check --no-build
+nix flake check
+```
+
+To evaluate the other platform's profile checks without a remote builder,
+run the relevant command below.
+
+```sh
+nix eval --raw .#checks.aarch64-darwin.darwin-profile.drvPath
+nix eval --raw .#checks.x86_64-linux.desktop-profile.drvPath
+nix eval --raw .#checks.x86_64-linux.server-profile.drvPath
 ```
 
 Build a NixOS host without activating:
@@ -1258,8 +1272,8 @@ ssh sciyoshi@koi 'curl -fsS http://127.0.0.1:9090/api/v1/alerts' | jq '.data.ale
 ssh sciyoshi@koi 'sudo journalctl -b -u acme-order-renew-grafana.sciyoshi.com -u caddy -u alertmanager -n 60'
 ```
 
-To test alerts locally without sending email, run
-`nix shell .#nixosConfigurations.koi.pkgs.prometheus.cli -c promtool test rules nixos/services/monitoring/rules.test.yml`.
+To run the alert tests alone on x86_64 Linux without sending email, use
+`nix build --no-link -L .#checks.x86_64-linux.monitoring-rules`.
 
 When moving the stack, keep [backup.nix](nixos/services/monitoring/backup.nix)
 and the exporters on the backup host. Move the monitoring import, Grafana domain, sender and

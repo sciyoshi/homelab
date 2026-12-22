@@ -18,7 +18,9 @@ let
     };
 in
 {
-  fellow-sci = mkHost {
+  inherit mkHost;
+
+  configurations.fellow-sci = mkHost {
     system = "aarch64-darwin";
     host = ../hosts/fellow-sci;
   };

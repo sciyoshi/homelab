@@ -29,23 +29,25 @@ let
     };
 in
 {
-  koi = mkHost {
+  inherit mkHost;
+
+  configurations.koi = mkHost {
     system = "x86_64-linux";
     host = ../hosts/koi;
     extraModules = [ inputs.disko.nixosModules.disko ];
   };
 
-  scilo = mkHost {
+  configurations.scilo = mkHost {
     system = "x86_64-linux";
     host = ../hosts/scilo;
   };
 
-  sci = mkHost {
+  configurations.sci = mkHost {
     system = "x86_64-linux";
     host = ../hosts/sci;
   };
 
-  misaki = mkHost {
+  configurations.misaki = mkHost {
     system = "aarch64-linux";
     host = ../hosts/misaki.nix;
     # sd-utils/sd.nix imports the Btrfs image builder from nixpkgs.

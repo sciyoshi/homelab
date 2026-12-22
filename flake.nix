@@ -53,11 +53,14 @@
     }@inputs:
     let
       home = import ./nix/home-manager.nix inputs;
+      nixos = import ./nix/nixos.nix { inherit inputs home; };
+      darwin = import ./nix/darwin.nix { inherit inputs home; };
     in
     {
-      darwinConfigurations = import ./nix/darwin.nix { inherit inputs home; };
-      nixosConfigurations = import ./nix/nixos.nix { inherit inputs home; };
+      darwinConfigurations = darwin.configurations;
+      nixosConfigurations = nixos.configurations;
       homeConfigurations = home.standalone;
+      checks = import ./nix/checks.nix { inherit nixpkgs nixos darwin; };
     }
     // flake-utils.lib.eachSystem [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ] (
       system:
