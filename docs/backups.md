@@ -7,6 +7,7 @@ automatically supplies its alert and dashboard configuration.
 
 | Host | Snapshot label | Restore procedure |
 | --- | --- | --- |
+| sci | `personal` | [Files and projects](#personal-backups-on-sci) |
 | koi | `tranquil-pds` | [PostgreSQL, blobs and store](#verify-a-pds-restore-on-sci) |
 | koi | `tangled-knot` | [Repositories, LFS and keys](koi.md#tangled-knot) |
 | scilo | `vaultwarden` | [Database and attachments](#verify-a-vaultwarden-restore-on-sci) |
@@ -273,30 +274,38 @@ Review each preview before rerunning its command without `--dry-run`.
 pack deletion delay in place. Never apply bucket lifecycle expiry to
 individual repository objects.
 
+## Personal backups on sci
+
+[The personal job](../hosts/sci/backups.nix) runs hourly at minute 20.
+It includes Desktop, Documents, `/srv/data/Content/home` and every project
+under `~/workspace/projects`. Adding or removing a project needs no
+configuration change. A file named
+`CACHEDIR.TAG` or `.nobackup` excludes its entire directory tree.
+Rustic checks the filename alone. Git ignore rules do not apply.
+
+Before deploying, review the sources and repository access. Koi can read
+the shared primary repository, including personal snapshots. The project
+filters skip some local environment files, but Git history and ignored
+files can still contain secrets. Keep work projects outside these sources.
+
+Provision `/persist/credentials/rustic-primary.env` as root with mode
+`0600` and sci's `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`RUSTIC_PASSWORD`. Keep maintenance credentials separate. Check that
+`/srv/data` is mounted before testing the job.
+
+Restore a `personal` snapshot filtered to host `sci` into a private
+temporary directory. Verify a local branch and an untracked file.
+
 ## Future backups on sci
 
-1. **Review the selection.** No Rustic timer runs on sci. Cold Archive
-   remains future work.
+1. **Review the selection.** Consider an independent copy of personal files
+   on Misaki. For the daily archive, select pictures, videos, original music
+   projects, recordings and screenshots. Skip downloads, games and model weights.
 
-   | Policy | Proposed sources on sci |
-   | --- | --- |
-   | Primary, hourly to BHS and independently to Misaki | Documents, Desktop, personal projects in `~/workspace/projects` and `/srv/data/dev/workspace`, reviewed personal data under `/srv/data/Content/home` |
-   | Primary, daily and before device changes | Home Assistant, Thread, Matter, Eufy, Bluetooth pairing state, necessary Google Home and Eufy credentials |
-   | Archive, daily to BHS/Paris | Pictures, personal videos, original music projects and recordings in `/srv/data/Content`, selected screenshots and large original media |
-   | Rebuild or omit | Nix store, programs, games, downloads, model weights under `/srv/data/dev/ai/models`, caches, logs, reproducible builds, disposable clones |
-
-   Keep work trees out of personal backups unless explicitly approved. Keep
-   local branches, stashes, unpushed commits, edits and untracked files for
-   personal projects. Only omit verified disposable clones. Review ignored
-   files before enabling Git-based exclusions. Stop a job if its source disk
-   is missing, especially the Btrfs mount at `/srv/data`.
-
-2. **Capture application state consistently.** Use a root-owned service for
-   an explicit selection from `/persist/var/lib/{hass,thread,matter-server,eufy-security,bluetooth}`
-   and the two required files under `/persist/credentials`. Coordinate a short
-   service stop, read-only Btrfs snapshot of `persist`, and restart before
-   upload. Restart on failure too. Keep the HA configuration and pairing
-   data together. Decide separately whether recorder history is worth keeping.
+2. **Keep services online.** For a future daily services job, capture
+   `/persist/var/lib/{hass,thread,matter-server,eufy-security,bluetooth}`
+   and the Google Home and Eufy credentials together from a read-only Btrfs
+   snapshot of `persist`. Live application state may need recovery on restore.
    Skip `/persist/var/log`, machine ID and live Tailscale identities. Keep
    host SSH keys and bootstrap credentials in a separate offline recovery
    kit where identity continuity is needed. Re-enroll replacement nodes.

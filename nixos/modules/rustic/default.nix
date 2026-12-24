@@ -34,6 +34,11 @@ let
         default = [ ];
         description = "Optional Rustic --glob patterns for files under the source paths.";
       };
+      excludeIfPresent = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Skip directories containing any of these marker files.";
+      };
       # One schedule drives both the systemd calendar and the alert deadline.
       minute = mkOption {
         type = types.ints.between 0 59;
@@ -59,10 +64,15 @@ let
   backupService =
     name: job:
     let
-      globArgs = lib.concatMap (glob: [
-        "--glob"
-        glob
-      ]) job.globs;
+      filters =
+        lib.concatMap (glob: [
+          "--glob"
+          glob
+        ]) job.globs
+        ++ lib.concatMap (marker: [
+          "--exclude-if-present"
+          marker
+        ]) job.excludeIfPresent;
     in
     lib.nameValuePair "rustic-${name}" {
       description = "Back up ${name} to Rustic repository ${job.repository}";
@@ -100,7 +110,7 @@ let
         done
         exec ${lib.getExe pkgs.rustic} -P ${lib.escapeShellArg "/etc/rustic/${job.repository}"} \
           --cache-dir "$CACHE_DIRECTORY" --no-progress backup \
-          --label ${lib.escapeShellArg name} ${lib.escapeShellArgs (globArgs ++ job.paths)}
+          --label ${lib.escapeShellArg name} ${lib.escapeShellArgs (filters ++ job.paths)}
       '';
     };
 in

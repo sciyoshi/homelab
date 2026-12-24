@@ -4,6 +4,7 @@
     ./hardware.nix
     ./devices.nix
     ./rollback.nix
+    ./backups.nix
     ../../nixos/profiles/desktop.nix
     ../../nixos/modules/nvidia.nix
     ../../nixos/modules/gaming.nix
