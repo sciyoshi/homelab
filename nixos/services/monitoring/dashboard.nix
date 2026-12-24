@@ -1,67 +1,35 @@
-backups:
+lastSuccess:
 let
   datasource = {
     type = "prometheus";
     uid = "prometheus";
   };
-  query = refId: expr: legendFormat: {
-    inherit
-      refId
-      expr
-      legendFormat
-      datasource
-      ;
+  tableQuery = instant: expr: {
+    inherit datasource expr instant;
+    refId = "A";
+    format = "table";
+    range = !instant;
   };
-  thresholds = limit: {
-    mode = "absolute";
-    steps = [
-      {
-        color = "green";
-        value = null;
-      }
-      {
-        color = "red";
-        value = limit;
-      }
-    ];
-  };
-  stat = id: title: x: w: target: defaults: {
-    inherit id title datasource;
-    type = "stat";
-    gridPos = {
-      inherit x w;
-      y = 0;
-      h = 4;
-    };
-    targets = [
-      (
-        target
-        // {
-          instant = true;
-          range = false;
-        }
-      )
-    ];
+
+  # Comin exposes one series per revision. Pick the newest scrape per host
+  # during transitions, then pivot the SHA labels into one lane per host.
+  activation = ''topk by (host) (1, timestamp(comin_deployment_info{job="comin",status="done"} == 1))'';
+  # Match colors across hosts and shorten the displayed SHA only. Data
+  # links still receive the full commit ID.
+  revision = prefix: color: {
+    type = "regex";
     options = {
-      graphMode = "none";
-      colorMode = "value";
-      textMode =
-        if target.legendFormat == "" then
-          "value"
-        else if defaults ? unit then
-          "value_and_name"
-        else
-          "name";
+      pattern = "^([${prefix}][0-9a-f]{7}).*$";
+      result = {
+        inherit color;
+        text = "$1";
+      };
     };
-    fieldConfig.defaults = defaults;
   };
-  deployment = ''label_replace((comin_deployment_info{status="failed"} * 2) or comin_deployment_info, "revision", "$1", "commit_id", "(.{8}).*")'';
-  # Keep the status and commit labels, with failures above the red threshold.
-  activation = query "A" deployment "{{host}} · {{status}} · {{revision}}";
 in
 {
   uid = "deployments-backups";
-  title = "Comin and OVH backups";
+  title = "Deployments and backups";
   links = [
     {
       title = "Host Overview";
@@ -76,82 +44,133 @@ in
     to = "now";
   };
   panels = [
-    (stat 1 "Last activation" 0 9 activation { thresholds = thresholds 2; })
-    (stat 2 "Hourly OVH backups" 9 8 (query "A" backups.hourlyAge "{{host}} · {{backup}}") {
-      unit = "s";
-      thresholds = thresholds backups.hourlySeconds;
-    })
-    (stat 7 "Daily OVH backups" 17 4 (query "A" backups.dailyAge "{{host}} · {{backup}}") {
-      unit = "s";
-      thresholds = thresholds backups.dailySeconds;
-    })
-    (stat 3 "Firing alerts" 21 3 (query "A" ''count(ALERTS{alertstate="firing"}) or vector(0)'' "") {
-      thresholds = thresholds 1;
-    })
     {
       id = 4;
-      title = "Comin activation history";
+      title = "Comin activations";
+      description = "Click a revision to open its GitHub link. Times reflect successful deployments observed by Prometheus.";
       type = "state-timeline";
+      maxDataPoints = 3000;
       inherit datasource;
       gridPos = {
         x = 0;
-        y = 4;
+        y = 0;
         w = 24;
         h = 7;
       };
-      targets = [ activation ];
+      targets = [ (tableQuery false activation) ];
+      transformations = [
+        {
+          id = "sortBy";
+          options.sort = [ { field = "Time"; } ];
+        }
+        {
+          id = "groupingToMatrix";
+          options = {
+            columnField = "host";
+            rowField = "Time";
+            valueField = "commit_id";
+            emptyValue = "null";
+          };
+        }
+        {
+          id = "convertFieldType";
+          options.conversions = [
+            {
+              targetField = "Time\\host";
+              destinationType = "time";
+            }
+          ];
+        }
+      ];
       fieldConfig.defaults = {
-        thresholds = thresholds 2;
-        custom.spanNulls = false;
+        mappings = [
+          (revision "0-2" "blue")
+          (revision "3-5" "purple")
+          (revision "6-8" "green")
+          (revision "9-b" "dark-purple")
+          (revision "c-d" "dark-green")
+          (revision "e-f" "dark-blue")
+        ];
+        links = [
+          {
+            title = "View commit on GitHub";
+            url = "https://github.com/sciyoshi/homelab/commit/\${__value.raw}";
+            targetBlank = true;
+          }
+        ];
+        custom = {
+          spanNulls = false;
+          lineWidth = 1;
+          fillOpacity = 70;
+        };
       };
       options = {
         mergeValues = true;
-        showValue = "never";
+        showValue = "auto";
+        alignValue = "center";
+        legend.showLegend = false;
+        tooltip.mode = "single";
       };
     }
     {
       id = 5;
-      title = "Time since successful backup";
-      type = "timeseries";
+      title = "Last successful OVH backups";
+      type = "table";
       inherit datasource;
       gridPos = {
         x = 0;
-        y = 11;
-        w = 12;
-        h = 8;
+        y = 7;
+        w = 24;
+        h = 10;
       };
-      targets = [ (query "A" backups.hourlyAge "{{host}} · {{backup}}") ];
-      fieldConfig.defaults = {
-        unit = "s";
-        min = 0;
-        thresholds = thresholds backups.hourlySeconds;
-        custom.thresholdsStyle.mode = "dashed";
-      };
-    }
-    {
-      id = 6;
-      title = "Alert history";
-      type = "state-timeline";
-      inherit datasource;
-      gridPos = {
-        x = 12;
-        y = 11;
-        w = 12;
-        h = 8;
-      };
-      targets = [ (query "A" ''ALERTS{alertstate="firing"}'' "{{host}} {{alertname}} {{name}} {{job}}") ];
-      fieldConfig.defaults = {
-        color = {
-          mode = "fixed";
-          fixedColor = "red";
-        };
-        custom.spanNulls = false;
-        noValue = "No firing alerts";
-      };
-      options = {
-        mergeValues = true;
-        showValue = "never";
-      };
+      targets = [ (tableQuery true lastSuccess) ];
+      transformations = [
+        {
+          id = "organize";
+          options = {
+            excludeByName.Time = true;
+            indexByName = {
+              host = 0;
+              backup = 1;
+              Value = 2;
+            };
+            renameByName = {
+              host = "Host";
+              backup = "Backup";
+              Value = "Last success";
+            };
+          };
+        }
+      ];
+      fieldConfig.overrides = [
+        {
+          matcher = {
+            id = "byName";
+            options = "Last success";
+          };
+          properties = [
+            {
+              id = "unit";
+              value = "time:YYYY-MM-DD HH:mm:ss";
+            }
+            {
+              id = "mappings";
+              value = [
+                {
+                  type = "value";
+                  options."0".text = "No success recorded";
+                }
+              ];
+            }
+          ];
+        }
+      ];
+      options.sortBy = [
+        {
+          displayName = "Host";
+          desc = false;
+        }
+      ];
     }
   ];
 }

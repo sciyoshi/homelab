@@ -29,7 +29,7 @@ let
       ${config.networking.hostName} = config.homelab.rustic.backups or { };
     }
   );
-  dashboard = import ./dashboard.nix backups;
+  dashboard = import ./dashboard.nix (backups.lastSuccess prometheus.retentionTime);
   hosts = import ./hosts.nix;
   dashboards = pkgs.linkFarm "grafana-dashboards" (
     map

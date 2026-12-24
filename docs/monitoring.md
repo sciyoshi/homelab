@@ -13,9 +13,16 @@ the password and its encryption key on first start. Both persist across reboots.
 ssh sciyoshi@koi sudo cat /var/lib/grafana/admin-password
 ```
 
-Use [Deployments and backups](https://grafana.sciyoshi.com/d/deployments-backups)
-to check the last observed revision and backup ages. In
-[Host Overview](https://grafana.sciyoshi.com/d/host-overview), select a
+In [Deployments and backups](https://grafana.sciyoshi.com/d/deployments-backups),
+each timeline row shows the revisions Comin successfully activated on one
+host. Hover over a short segment to see its SHA or click it for the GitHub
+commit link. A local test commit may only exist on the host.
+
+The table shows the last successful backup per host and job in your browser's
+time zone. It retains the last known time while a host is offline. “No success
+recorded” means Prometheus has no retained success timestamp for that job.
+
+In [Host Overview](https://grafana.sciyoshi.com/d/host-overview), select a
 host to inspect CPU, load, memory, swap, pressure, filesystems and network traffic.
 Prometheus samples every 30 seconds and retains up to 30 days with a 1 GB
 target. Alertmanager emails failures and recoveries to the ACME contact through
@@ -24,9 +31,8 @@ Unresolved alerts repeat every 12 hours.
 
 - Comin alerts cover failed evaluations, builds and activations on koi, sci and
   scilo, and GitHub fetch failures lasting 15 minutes. Check `comin status`
-  and `journalctl -u comin` on the affected host. The dashboard shows each
-  host's last observed commit and status. Short-lived changes between
-  scrapes can be missed.
+  and `journalctl -u comin` on the affected host. The timeline uses scrape
+  times and can miss short-lived changes between scrapes.
 - Failed database copies and Rustic uploads raise alerts. Missing or stale
   success timestamps alert after 90 minutes for hourly jobs and 36 hours
   for daily jobs. Verify OVH data with the

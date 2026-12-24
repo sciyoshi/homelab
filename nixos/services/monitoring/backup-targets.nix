@@ -42,12 +42,14 @@ let
   dailyAge = age daily;
 in
 {
-  inherit
-    hourlyAge
-    dailyAge
-    hourlySeconds
-    dailySeconds
-    ;
+  # Keep the last known success while a host is offline. A zero reserves a
+  # row for a configured job with no samples in Prometheus retention.
+  lastSuccess =
+    retention:
+    let
+      latest = job: "last_over_time(${series job}[${retention}]) or 0 * absent(${series job})";
+    in
+    "max by (host, backup) (${union latest jobs}) * 1000";
   unitPattern = unitPattern jobs;
 
   rules = pkgs.replaceVars ./rules.yml.in {
