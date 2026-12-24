@@ -70,6 +70,7 @@ k3s/                       # Kubernetes-side config artifacts
 secrets.yaml               # shared SOPS secrets, age + pgp
 secrets/koi.yaml           # Koi-only SOPS secrets
 secrets/koi-rustic.env     # SOPS-encrypted Rustic credentials for koi
+secrets/sci-rustic.env     # SOPS-encrypted Rustic credentials for sci
 secrets/scilo-rustic.env   # SOPS-encrypted Rustic credentials for scilo
 .sops.yaml                 # recipients
 ```
@@ -146,6 +147,8 @@ SOPS recipients live in `.sops.yaml`. Koi uses its own creation rule for
 `secrets.yaml` recipients.
 Koi uses native PQ age recipients on Koi and sci. Its identity lives at
 `/persist/var/lib/sops-nix/key.txt`. SSH key import is disabled on Koi.
+Sci also disables SSH import and uses its own native PQ identity at the same
+path. Only `sci_pq` and `sciyoshi` receive `secrets/sci-rustic.env`.
 Scilo uses the same persistent path for its own PQ age identity. Only
 `scilo_pq` and `sciyoshi` receive `secrets/scilo-rustic.env`. Keep the separate
 SSH-derived `scilo` recipient and Ed25519 import for `secrets.yaml`.

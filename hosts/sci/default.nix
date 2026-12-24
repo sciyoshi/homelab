@@ -28,18 +28,6 @@
   };
   sops.gnupg.sshKeyPaths = [ ];
 
-  # Bootstrap the first recipient before declaring any secrets. After that,
-  # sops-nix generates the identity itself when the key file is absent.
-  system.activationScripts.bootstrapSopsIdentity = ''
-    key=/persist/var/lib/sops-nix/key.txt
-    if [ ! -e "$key" ]; then
-      ${pkgs.coreutils}/bin/install -d -m 0700 /persist/var/lib/sops-nix
-      ${pkgs.age}/bin/age-keygen -pq -o "$key"
-    fi
-    ${pkgs.age}/bin/age-keygen -y "$key" > /run/sci-age-recipient.pub
-    ${pkgs.coreutils}/bin/chmod 0644 /run/sci-age-recipient.pub
-  '';
-
   services.sshd.enable = true;
   users.users.sciyoshi.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHza4EH8WS4lwVWhoLBPqAXv8u3rqGibpPRX5KCxoOwE samuel@cormier-iijima.com"

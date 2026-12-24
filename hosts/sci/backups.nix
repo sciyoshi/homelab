@@ -13,9 +13,15 @@ in
     ../../nixos/services/monitoring/backup.nix
   ];
 
+  sops.secrets.rustic_primary_env = {
+    sopsFile = ../../secrets/sci-rustic.env;
+    format = "dotenv";
+    key = "";
+  };
+
   homelab.rustic.repositories.primary = {
     profile = ../../nixos/modules/rustic/primary.toml;
-    environmentFile = "/persist/credentials/rustic-primary.env";
+    environmentFile = config.sops.secrets.rustic_primary_env.path;
   };
 
   homelab.rustic.backups.personal = {

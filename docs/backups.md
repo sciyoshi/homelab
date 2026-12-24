@@ -288,10 +288,18 @@ the shared primary repository, including personal snapshots. The project
 filters skip some local environment files, but Git history and ignored
 files can still contain secrets. Keep work projects outside these sources.
 
-Provision `/persist/credentials/rustic-primary.env` as root with mode
-`0600` and sci's `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
-`RUSTIC_PASSWORD`. Keep maintenance credentials separate. Check that
-`/srv/data` is mounted before testing the job.
+Keep sci's `OVH_USER_ID`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+the primary `RUSTIC_PASSWORD` in `secrets/sci-rustic.env`. Use `sops edit`
+to rotate them. Only sci's native PQ age identity and the recovery identity
+receive this file. Sops-nix installs it at `/run/secrets/rustic_primary_env`.
+Keep maintenance credentials separate. Check that `/srv/data` is mounted
+before testing the job.
+
+On a rebuild, preserve `/persist/var/lib/sops-nix/key.txt`. If the identity
+is lost, generate a replacement with `age-keygen -pq` at that path as root,
+update `sci_pq` in `.sops.yaml` with the new public recipient, and run
+`sops updatekeys secrets/sci-rustic.env` with the recovery identity
+before activating. SSH key import is disabled.
 
 Restore a `personal` snapshot filtered to host `sci` into a private
 temporary directory. Verify a local branch and an untracked file.
