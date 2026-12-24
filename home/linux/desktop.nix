@@ -13,6 +13,7 @@
 
   home.packages = [
     pkgs.herdr-app
+    pkgs.nixd
     (pkgs.zed-editor.overrideAttrs (_: {
       # Test compilation ignores the core limit and can exhaust this host's RAM.
       doCheck = false;
