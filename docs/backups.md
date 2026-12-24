@@ -8,6 +8,7 @@ automatically supplies its alert and dashboard configuration.
 | Host | Snapshot label | Restore procedure |
 | --- | --- | --- |
 | sci | `personal` | [Files and projects](#personal-backups-on-sci) |
+| sci | `services` | [Home automation and pairing state](#service-backups-on-sci) |
 | koi | `tranquil-pds` | [PostgreSQL, blobs and store](#verify-a-pds-restore-on-sci) |
 | koi | `tangled-knot` | [Repositories, LFS and keys](koi.md#tangled-knot) |
 | scilo | `vaultwarden` | [Database and attachments](#verify-a-vaultwarden-restore-on-sci) |
@@ -304,18 +305,31 @@ before activating. SSH key import is disabled.
 Restore a `personal` snapshot filtered to host `sci` into a private
 temporary directory. Verify a local branch and an untracked file.
 
+## Service backups on sci
+
+The [services job](../hosts/sci/backups.nix) runs daily at 04:40 Toronto
+time and writes one snapshot to `primary`. Both sci timers catch up after
+downtime. Services stay online, so files can change during the backup.
+Anyone with read access to `primary` and its password, including koi, can
+recover the integration credentials and pairing keys.
+
+Restore one `sci` snapshot labeled `services` into a private temporary directory.
+Keep the five directories under `persist/var/lib/` together with the two JSON
+files under `persist/credentials/`. Check the Home Assistant and Zigbee SQLite
+databases with `PRAGMA integrity_check;` on a disposable copy with any matching
+WAL files. If a check fails, try an earlier snapshot. Keep the test isolated
+from the live radios and network. For recovery, preserve ownership and modes
+and restore the [Home Assistant credentials](home-assistant.md) before starting
+the services.
+
 ## Future backups on sci
 
 1. **Review the selection.** Consider an independent copy of personal files
    on Misaki. For the daily archive, select pictures, videos, original music
    projects, recordings and screenshots. Skip downloads, games and model weights.
 
-2. **Keep services online.** For a future daily services job, capture
-   `/persist/var/lib/{hass,thread,matter-server,eufy-security,bluetooth}`
-   and the Google Home and Eufy credentials together from a read-only Btrfs
-   snapshot of `persist`. Live application state may need recovery on restore.
-   Skip `/persist/var/log`, machine ID and live Tailscale identities. Keep
-   host SSH keys and bootstrap credentials in a separate offline recovery
+2. **Keep recovery credentials separate.** Keep host SSH keys and
+   bootstrap credentials in a separate offline recovery
    kit where identity continuity is needed. Re-enroll replacement nodes.
    Keep the backup passwords and S3 keys out of their own recovery path.
 

@@ -6,6 +6,11 @@
 let
   home = config.users.users.sciyoshi.home;
   projects = "${home}/workspace/projects";
+  credentials = config.homelab.homeAssistant.credentialsDirectory;
+  lowPriority = {
+    Nice = 10;
+    IOSchedulingClass = "idle";
+  };
 in
 {
   imports = [
@@ -53,14 +58,34 @@ in
     ];
   };
 
+  # Keep the automation stack online. Read its live state together and
+  # explicitly select the two credentials needed to reconnect integrations.
+  homelab.rustic.backups.services = {
+    repository = "primary";
+    hour = 4;
+    minute = 40;
+    paths = [
+      "/persist${config.services.home-assistant.configDir}"
+      "/persist/var/lib/thread"
+      "/persist/var/lib/matter-server"
+      "/persist/var/lib/eufy-security"
+      "/persist/var/lib/bluetooth"
+      "${credentials}/google-home.json"
+      "${credentials}/eufy-security.json"
+    ];
+  };
+
   systemd.services.rustic-personal = {
-    serviceConfig = {
-      Nice = 10;
-      IOSchedulingClass = "idle";
-    };
+    serviceConfig = lowPriority;
     preStart = ''
       ${pkgs.util-linux}/bin/mountpoint -q /srv/data
     '';
   };
+  systemd.services.rustic-services.serviceConfig = lowPriority;
+
+  # Preserve systemd's last-run timestamps across root rollback so missed
+  # backups can catch up when sci boots.
+  environment.persistence."/persist".directories = [ "/var/lib/systemd/timers" ];
   systemd.timers.rustic-personal.timerConfig.Persistent = true;
+  systemd.timers.rustic-services.timerConfig.Persistent = true;
 }
